@@ -63,6 +63,7 @@ HF_MODEL_KEYS = {
     "qwen2.5": "Qwen/Qwen2.5-14B-Instruct",
     "mistral": "mistralai/Mistral-Small-Instruct-24B-Base-2501",
     "llama3.1": "meta-llama/Llama-3.1-8B-Instruct",
+    "qwen2.5-7b": "Qwen/Qwen2.5-7B-Instruct",
 }
 
 QUANTIZATION_OVERRIDE = {
