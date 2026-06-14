@@ -61,7 +61,7 @@ HF_MODEL_KEYS = {
     "phi4": "microsoft/phi-4",
     "deepseek": "deepseek-ai/DeepSeek-R1-Distill-Llama-70B",
     "qwen2.5": "Qwen/Qwen2.5-14B-Instruct",
-    "mistral": "mistralai/Mistral-Small-Instruct-24B-Base-2501",
+    "mistral": "mistralai/Mistral-Small-24B-Instruct-2501",
     "llama3.1": "meta-llama/Llama-3.1-8B-Instruct",
     "qwen2.5-7b": "Qwen/Qwen2.5-7B-Instruct",
 }
