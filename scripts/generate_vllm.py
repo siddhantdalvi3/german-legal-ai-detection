@@ -62,6 +62,7 @@ HF_MODEL_KEYS = {
     "deepseek": "deepseek-ai/DeepSeek-R1-Distill-Llama-70B",
     "qwen2.5": "Qwen/Qwen2.5-14B-Instruct",
     "mistral": "mistralai/Mistral-Small-Instruct-24B-Base-2501",
+    "llama3.1": "meta-llama/Llama-3.1-8B-Instruct",
 }
 
 QUANTIZATION_OVERRIDE = {
