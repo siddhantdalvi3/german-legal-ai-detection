@@ -75,35 +75,36 @@ def extract_human_gesetze() -> list[dict]:
 
 
 def extract_human_openlegaldata() -> list[dict]:
-    db_path = OPENLEGALDATA_DIR / "data.db"
+    cache_path = OPENLEGALDATA_DIR / "hf_dataset"
     texts = []
     excluded = 0
-    if db_path.exists():
-        import sqlite3
-        conn = sqlite3.connect(str(db_path))
-        cursor = conn.cursor()
-        try:
-            cursor.execute(
-                "SELECT rowid, text, date FROM cases WHERE language='de' AND text IS NOT NULL "
-                "AND length(text) > 100 ORDER BY date DESC LIMIT 50000"
-            )
-            for row in cursor.fetchall():
-                rowid, text, doc_date = row
-                if doc_date:
-                    try:
-                        d = date.fromisoformat(str(doc_date)[:10])
-                        if d > MAX_DATE_PARSE:
-                            excluded += 1
-                            continue
-                    except ValueError:
-                        pass
-                clean = re.sub(r"<[^>]+>", " ", text)
-                clean = re.sub(r"\s+", " ", clean).strip()
-                if len(clean) >= 100:
-                    texts.append({"text": clean, "label": 0, "source": "old", "group_id": f"old__{rowid}"})
-        except sqlite3.OperationalError:
-            logger.warning("OpenLegalData DB has no 'cases' table or different schema")
-        conn.close()
+    if not cache_path.exists():
+        logger.warning("OpenLegalData HF cache not found, run --mine --openlegaldata first")
+        return texts
+    try:
+        from datasets import load_from_disk
+        dataset = load_from_disk(str(cache_path))
+        columns = dataset.column_names
+        needed = [c for c in ("markdown_content", "content", "date") if c in columns]
+        dataset.set_format(type="python", columns=needed)
+    except Exception as e:
+        logger.warning(f"Cannot load OpenLegalData dataset: {e}")
+        return texts
+    for idx, sample in enumerate(dataset):
+        content = sample.get("markdown_content") or sample.get("content", "")
+        doc_date = sample.get("date", None)
+        if doc_date:
+            try:
+                d = date.fromisoformat(str(doc_date)[:10])
+                if d > MAX_DATE_PARSE:
+                    excluded += 1
+                    continue
+            except ValueError:
+                pass
+        clean = re.sub(r"<[^>]+>", " ", content)
+        clean = re.sub(r"\s+", " ", clean).strip()
+        if len(clean) >= 100:
+            texts.append({"text": clean, "label": 0, "source": "old", "group_id": f"old__{idx}"})
     if excluded:
         logger.info(f"  Excluded {excluded} OpenLegalData documents dated after {MAX_DATE}")
     return texts
@@ -321,8 +322,8 @@ def build_dataset(use_openlegaldata: bool = False, use_rii: bool = False, use_fo
     all_records = deduplicate(all_records)
     logger.info(f"Total records after dedup: {len(all_records)}")
 
-    all_records = sentence_split_records(all_records)
-    logger.info(f"Total sentences after splitting: {len(all_records)}")
+    # all_records = sentence_split_records(all_records)
+    # logger.info(f"Total sentences after splitting: {len(all_records)}")
 
     unique_groups = list(set(rec["group_id"] for rec in all_records))
     random.shuffle(unique_groups)
