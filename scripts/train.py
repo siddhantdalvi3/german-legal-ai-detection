@@ -1,4 +1,5 @@
 import logging
+from typing import Optional
 
 from config import PROCESSED_DIR
 from scripts.evaluate import load_jsonl
@@ -8,13 +9,15 @@ from scripts.models.transformer import train_gbert
 logger = logging.getLogger(__name__)
 
 
-def train_all(one_class: bool = False):
+def train_all(one_class: bool = False, models: Optional[list[str]] = None):
     train_path = PROCESSED_DIR / "train.jsonl"
-    test_path = PROCESSED_DIR / "test.jsonl"
 
     if not train_path.exists():
         logger.error(f"Training data not found at {train_path}. Run preprocessing first.")
         return
+
+    if models is None:
+        models = ["lr", "rf", "gbert"]
 
     logger.info("Loading training data...")
     texts, labels = load_jsonl(train_path)
@@ -59,24 +62,27 @@ def train_all(one_class: bool = False):
 
     logger.info(f"Train: {len(texts_train)} sentences, Val: {len(texts_val)} sentences")
 
-    logger.info("=" * 50)
-    logger.info("Training baseline models...")
-    logger.info("=" * 50)
-    baseline_results = train_baseline_pipeline(
-        texts_train, labels_train, texts_val, labels_val
-    )
+    if "lr" in models or "rf" in models:
+        logger.info("=" * 50)
+        logger.info("Training baseline models...")
+        logger.info("=" * 50)
+        baseline_results = train_baseline_pipeline(
+            texts_train, labels_train, texts_val, labels_val,
+            models=[m for m in models if m in ("lr", "rf")]
+        )
+        for m in models:
+            if m in baseline_results:
+                logger.info(f"Baseline {m.upper()} run:   {baseline_results[m][1]}")
+
+    if "gbert" in models:
+        logger.info("=" * 50)
+        logger.info("Training gbert-base + LoRA...")
+        logger.info("=" * 50)
+        gbert_result = train_gbert(texts_train, labels_train, texts_val, labels_val)
+        logger.info(f"GBERT LoRA run:    {gbert_result[2]}")
 
     logger.info("=" * 50)
-    logger.info("Training gbert-base + LoRA...")
-    logger.info("=" * 50)
-    gbert_result = train_gbert(texts_train, labels_train, texts_val, labels_val)
-
-    logger.info("=" * 50)
-    logger.info("All training complete!")
-    logger.info("=" * 50)
-    logger.info(f"Baseline LR run:   {baseline_results['lr'][1]}")
-    logger.info(f"Baseline RF run:   {baseline_results['rf'][1]}")
-    logger.info(f"GBERT LoRA run:    {gbert_result[2]}")
+    logger.info("Training complete!")
     logger.info("=" * 50)
 
 

@@ -47,6 +47,8 @@ AVAILABLE_MODELS = {
     "deepseek-ctx": {"type": "ollama", "name": "deepseek-ctx", "desc": "DeepSeek R1 70B (ctx=2048)"},
     "phi4": {"type": "ollama", "name": "phi4:14b", "desc": "Phi-4 14B"},
     "phi4-ctx": {"type": "ollama", "name": "phi4-ctx", "desc": "Phi-4 14B (ctx=2048)"},
+    "llama3.1": {"type": "ollama", "name": "llama3.1:8b", "desc": "Llama 3.1 8B Instruct"},
+    "llammlein": {"type": "ollama", "name": "llammlein:7b", "desc": "LLäMmlein 7B (German-only decoder)"},
     "steuerllm": {
         "type": "ollama",
         "name": "steuerllm:28b",

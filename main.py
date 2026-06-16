@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 import argparse
 import logging
+import random
 import subprocess
 import sys
 from pathlib import Path
+from typing import Optional
 
 # Fix Windows console encoding for Unicode
 if sys.platform == "win32":
@@ -128,15 +130,15 @@ def preprocess(use_openlegaldata: bool = False, use_rii: bool = False, use_fobbe
 
 
 @stage
-def train(one_class: bool = False):
+def train(one_class: bool = False, models: Optional[list[str]] = None):
     from scripts.train import train_all
-    train_all(one_class=one_class)
+    train_all(one_class=one_class, models=models)
 
 
 @stage
 def cross_validate():
     import json
-    from config import PROCESSED_DIR
+    from config import PROCESSED_DIR, RANDOM_SEED
     from scripts.evaluate import (
         load_jsonl_records, cross_validate_baselines
     )
@@ -157,7 +159,7 @@ def cross_validate():
 @stage
 def evaluate(one_class: bool = False):
     import json
-    from config import PROCESSED_DIR
+    from config import PROCESSED_DIR, RANDOM_SEED
     from scripts.evaluate import (
         load_jsonl, evaluate_baseline, evaluate_oneclass
     )
@@ -170,7 +172,10 @@ def evaluate(one_class: bool = False):
         logger.error("No test set found. Run --preprocess first.")
         return
 
+    import time as _time
+    _eval_start = _time.time()
     texts_test, labels_test = load_jsonl(test_path)
+    logger.info(f"Test set loaded ({len(texts_test)} records, {_time.time()-_eval_start:.0f}s)")
 
     if one_class:
         texts_train, labels_train = load_jsonl(train_path)
@@ -201,29 +206,42 @@ def evaluate(one_class: bool = False):
         logger.info("One-class evaluation complete!")
         return
 
+    _t_train_load = _time.time()
     texts_train, labels_train = load_jsonl(train_path)
+    logger.info(f"Train set loaded ({len(texts_train)} records, {_time.time()-_t_train_load:.0f}s)")
+
+    combined = list(zip(texts_train, labels_train))
+    random.seed(RANDOM_SEED)
+    random.shuffle(combined)
+    texts_train, labels_train = zip(*combined) if combined else ([], [])
 
     split = int(len(texts_train) * 0.9)
     texts_val, labels_val = texts_train[split:], labels_train[split:]
     texts_train_part, labels_train_part = texts_train[:split], labels_train[:split]
 
+    _lr_start = _time.time()
     logger.info("Retraining LR for evaluation...")
     lr_model, lr_id = train_logistic_regression(
         texts_train_part, labels_train_part, texts_val, labels_val
     )
+    logger.info(f"LR evaluation on test set...")
     evaluate_baseline(lr_model, texts_test, labels_test,
                       texts_cal=texts_val, labels_cal=labels_val,
                       experiment_name="baseline_lr", run_id=lr_id)
+    logger.info(f"LR done ({_time.time()-_lr_start:.0f}s)")
 
+    _rf_start = _time.time()
     logger.info("Retraining RF for evaluation...")
     rf_model, rf_id = train_random_forest(
         texts_train_part, labels_train_part, texts_val, labels_val
     )
+    logger.info(f"RF evaluation on test set...")
     evaluate_baseline(rf_model, texts_test, labels_test,
                       texts_cal=texts_val, labels_cal=labels_val,
                       experiment_name="baseline_rf", run_id=rf_id)
+    logger.info(f"RF done ({_time.time()-_rf_start:.0f}s)")
 
-    logger.info("Evaluation complete!")
+    logger.info(f"Evaluation complete! (total {_time.time()-_eval_start:.0f}s)")
 
 
 @stage
@@ -289,7 +307,10 @@ def main():
     parser.add_argument("--sources", action="store_true",
                         help="Show detailed data source report")
     parser.add_argument("--preprocess", action="store_true", help="Build dataset")
-    parser.add_argument("--train", action="store_true", help="Train all models")
+    parser.add_argument("--train", action="store_true", help="Train models (all by default; use --lr/--rf/--gbert to select)")
+    parser.add_argument("--lr", action="store_true", help="Train Logistic Regression (only with --train)")
+    parser.add_argument("--rf", action="store_true", help="Train Random Forest (only with --train)")
+    parser.add_argument("--gbert", action="store_true", help="Train GBERT-LoRA (only with --train)")
     parser.add_argument("--one-class", action="store_true", help="Train one-class models (OC-SVM, Isolation Forest) on human data only")
     parser.add_argument("--evaluate", action="store_true", help="Evaluate all models")
     parser.add_argument("--cross-validate", action="store_true", help="Leave-one-out cross-validation by model family")
@@ -325,7 +346,8 @@ def main():
     if args.preprocess:
         preprocess(use_openlegaldata=args.openlegaldata, use_rii=args.rii, use_fobbe=args.fobbe is not None, use_legal_commons=args.legal_commons, use_dip=args.dip, use_gesp=args.gesp)
     if args.train:
-        train(one_class=args.one_class)
+        models = [m for m in ["lr", "rf", "gbert"] if getattr(args, m)]
+        train(one_class=args.one_class, models=models or None)
     if args.evaluate:
         evaluate(one_class=args.one_class)
     if args.cross_validate:

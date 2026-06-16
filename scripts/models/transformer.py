@@ -76,7 +76,8 @@ def compute_metrics(eval_pred):
 
     for threshold in CLASSIFIER_THRESHOLDS:
         y_pred = (y_prob >= threshold).astype(int)
-        tn, fp, fn, tp = confusion_matrix(labels, y_pred).ravel()
+        cm = confusion_matrix(labels, y_pred, labels=[0, 1]).ravel()
+        tn, fp, fn, tp = cm if len(cm) == 4 else (0, 0, 0, 0)
         precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
         recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
         f1 = (

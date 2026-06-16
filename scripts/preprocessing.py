@@ -74,7 +74,7 @@ def extract_human_gesetze() -> list[dict]:
     return texts
 
 
-def extract_human_openlegaldata() -> list[dict]:
+def extract_human_openlegaldata(max_docs: int = 100_000) -> list[dict]:
     cache_path = OPENLEGALDATA_DIR / "hf_dataset"
     texts = []
     excluded = 0
@@ -84,23 +84,28 @@ def extract_human_openlegaldata() -> list[dict]:
     try:
         from datasets import load_from_disk
         dataset = load_from_disk(str(cache_path))
-        columns = dataset.column_names
-        needed = [c for c in ("markdown_content", "content", "date") if c in columns]
-        dataset.set_format(type="python", columns=needed)
+        has_md = "markdown_content" in dataset.column_names
+        has_content = "content" in dataset.column_names
+        has_date = "date" in dataset.column_names
     except Exception as e:
         logger.warning(f"Cannot load OpenLegalData dataset: {e}")
         return texts
     for idx, sample in enumerate(dataset):
-        content = sample.get("markdown_content") or sample.get("content", "")
-        doc_date = sample.get("date", None)
-        if doc_date:
-            try:
-                d = date.fromisoformat(str(doc_date)[:10])
-                if d > MAX_DATE_PARSE:
-                    excluded += 1
-                    continue
-            except ValueError:
-                pass
+        if idx >= max_docs:
+            break
+        content = (sample.get("markdown_content") or sample.get("content", "")) if has_md or has_content else ""
+        if isinstance(content, bytes):
+            content = content.decode("utf-8", errors="replace")
+        if has_date:
+            doc_date = sample.get("date", None)
+            if doc_date is not None:
+                try:
+                    d = date.fromisoformat(str(doc_date)[:10])
+                    if d > MAX_DATE_PARSE:
+                        excluded += 1
+                        continue
+                except ValueError:
+                    pass
         clean = re.sub(r"<[^>]+>", " ", content)
         clean = re.sub(r"\s+", " ", clean).strip()
         if len(clean) >= 100:
@@ -234,7 +239,7 @@ def deduplicate(records: list[dict]) -> list[dict]:
     return unique
 
 
-def sentence_split_records(records: list[dict], batch_size: int = 256) -> list[dict]:
+def sentence_split_records(records: list[dict], batch_size: int = 1024) -> list[dict]:
     already_split = []
     to_split = []
     for r in records:
@@ -244,9 +249,11 @@ def sentence_split_records(records: list[dict], batch_size: int = 256) -> list[d
             to_split.append(r)
     if not to_split:
         return already_split
-    logger.info(f"Sentence splitting {len(to_split)} records with spaCy...")
-    from utils.nlp_utils import get_nlp
-    nlp = get_nlp()
+    logger.info(f"Sentence splitting {len(to_split)} records with spaCy sentencizer...")
+    import spacy
+    nlp = spacy.blank("de")
+    nlp.max_length = 10_000_000
+    nlp.add_pipe("sentencizer")
     texts_with_records = [(r["text"], r) for r in to_split]
     split_records = []
     from tqdm import tqdm
@@ -322,8 +329,8 @@ def build_dataset(use_openlegaldata: bool = False, use_rii: bool = False, use_fo
     all_records = deduplicate(all_records)
     logger.info(f"Total records after dedup: {len(all_records)}")
 
-    # all_records = sentence_split_records(all_records)
-    # logger.info(f"Total sentences after splitting: {len(all_records)}")
+    all_records = sentence_split_records(all_records)
+    logger.info(f"Total sentences after splitting: {len(all_records)}")
 
     unique_groups = list(set(rec["group_id"] for rec in all_records))
     random.shuffle(unique_groups)

@@ -64,6 +64,7 @@ HF_MODEL_KEYS = {
     "mistral": "mistralai/Mistral-Small-24B-Instruct-2501",
     "llama3.1": "meta-llama/Llama-3.1-8B-Instruct",
     "qwen2.5-7b": "Qwen/Qwen2.5-7B-Instruct",
+    "llammlein": "LSX-UniWue/LLaMmlein_7B_chat",
 }
 
 QUANTIZATION_OVERRIDE = {
