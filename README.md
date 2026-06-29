@@ -16,12 +16,12 @@ uv sync
 uv run python -m spacy download de_core_news_sm
 
 # Train & evaluate (LR + RF — skip GBERT, needs CUDA)
-uv run python main.py --preprocess --fobbe --legal-commons --rii
-uv run python main.py --train --lr --rf
-uv run python main.py --evaluate
+uv run python src/main.py --preprocess --fobbe --legal-commons --rii
+uv run python src/main.py --train --lr --rf
+uv run python src/main.py --evaluate
 
 # Predict
-uv run python main.py --predict --text "Die Deutsche Bundesbank wird ermächtigt..."
+uv run python src/main.py --predict --text "Die Deutsche Bundesbank wird ermächtigt..."
 ```
 
 ---
@@ -52,30 +52,38 @@ uv run python main.py --predict --text "Die Deutsche Bundesbank wird ermächtigt
 ├── main.py                          # Pipeline orchestrator (CLI entry point)
 ├── config.py                        # Central configuration
 ├── pyproject.toml                   # Dependencies (uv)
-├── scripts/
-│   ├── mining.py                    # Gesetze-im-Internet miner
-│   ├── mining_fobbe.py              # Fobbe corpus miner (Zenodo)
-│   ├── mining_legal_commons.py      # Legal Commons miner (HF)
-│   ├── mining_openlegaldata.py      # OpenLegalData miner (HF)
-│   ├── mining_rii.py                # RII miner (government API)
-│   ├── mining_dip_bundestag.py      # DIP Bundestag miner (API)
-│   ├── mining_gesp.py               # GESP state court miner
-│   ├── generate_ai.py               # AI text generation (vLLM/Ollama)
-│   ├── generate_vllm.py             # vLLM-based generation (cluster)
-│   ├── preprocessing.py             # Clean, segment, deduplicate
-│   ├── presplit_cache.py            # spaCy pre-split for large sources
-│   ├── train.py                     # Training orchestrator
-│   ├── evaluate.py                  # Metrics computation + MLflow logging
-│   ├── predict.py                   # CLI inference pipeline
-│   ├── serve.py                     # FastAPI server
-│   ├── report_sources.py            # Data source report
-│   ├── extract_topics.py            # Topic extraction for AI prompts
-│   ├── build_hard_set.py            # Build hard test set (Wikipedia)
-│   └── models/
-│       ├── features.py              # TF-IDF + statistical features
-│       ├── baseline.py              # Logistic Regression + Random Forest
-│       ├── transformer.py           # gbert-base + LoRA
-│       └── oneclass.py              # OneClassSVM + IsolationForest
+├── src/
+│   ├── data/
+│   │   ├── mine/                    # Human text source miners
+│   │   │   ├── gesetze.py           #   Gesetze-im-Internet
+│   │   │   ├── fobbe.py             #   Fobbe corpus (Zenodo)
+│   │   │   ├── legal_commons.py     #   Legal Commons (HF)
+│   │   │   ├── openlegaldata.py     #   OpenLegalData (HF)
+│   │   │   ├── rii.py               #   RII (government API)
+│   │   │   ├── dip_bundestag.py     #   DIP Bundestag (API)
+│   │   │   ├── gesp.py              #   GESP state courts
+│   │   │   └── report_sources.py    #   Data source report
+│   │   ├── generate/                # AI text generation
+│   │   │   └── generate.py           #   Ollama/MLX/vLLM generation
+│   │   └── process/                 # Data processing
+│   │       ├── preprocess.py        #   Clean, segment, deduplicate
+│   │       ├── presplit_cache.py    #   spaCy pre-split for large sources
+│   │       ├── extract_topics.py    #   Topic extraction for AI prompts
+│   │       └── build_hard_set.py    #   Build hard test set (Wikipedia)
+│   ├── models/                      # Model definitions
+│   │   ├── features.py              #   TF-IDF + statistical features
+│   │   ├── baseline.py              #   Logistic Regression + RF
+│   │   ├── transformer.py           #   gbert-base + LoRA
+│   │   └── oneclass.py              #   OneClassSVM + IsolationForest
+│   ├── train/                       # Training + evaluation
+│   │   ├── train.py                 #   Training orchestrator
+│   │   └── evaluate.py              #   Metrics computation + MLflow
+│   ├── infer/                       # Inference + serving
+│   │   ├── predict.py               #   CLI inference pipeline
+│   │   └── serve.py                 #   FastAPI server
+│   └── utils/                       # Shared utilities
+│       ├── mining.py                #   Download/cache helpers
+│       └── nlp_utils.py             #   XML parsing, sentence split
 ├── data/                            # Raw + processed data (gitignored)
 │   ├── gesetze_im_internet/         # Raw XML laws
 │   ├── openlegaldata/               # HF dataset cache
@@ -94,7 +102,6 @@ uv run python main.py --predict --text "Die Deutsche Bundesbank wird ermächtigt
 │   ├── evaluation.md                # Evaluation results
 │   ├── setup_cuda_systems.md        # CUDA system setup guide
 │   └── lit_review/                  # Literature review notes
-├── archive/                         # Archived cloud GPU data
 ├── checkpoints/                     # Model checkpoints (GBERT)
 ├── models/                          # Saved models (GBERT-LoRA)
 └── mlflow.db                        # MLflow SQLite experiment database
@@ -152,7 +159,6 @@ uv run python -m spacy download de_core_news_sm
 
 | Variable | Default | Description |
 |---|---|---|
-| `DIP_API_KEY` | — | API key for DIP Bundestag (required for `--dip`) |
 | `HF_TOKEN` | — | HuggingFace token for OpenLegalData (required for `--openlegaldata`) |
 
 ---
@@ -165,13 +171,16 @@ Download human German legal text from 7 public sources:
 
 ```bash
 # All sources (recommended)
-uv run python main.py --mine --fobbe --legal-commons --rii --dip --gesp
+uv run python src/main.py --mine --fobbe --legal-commons --rii --dip --gesp
 
 # OpenLegalData (requires HF login + terms acceptance)
-uv run python main.py --mine --openlegaldata
+uv run python src/main.py --mine --openlegaldata
 
 # Selective: just laws + courts
-uv run python main.py --mine --fobbe --legal-commons --rii
+uv run python src/main.py --mine --fobbe --legal-commons --rii
+
+# Selective: specific Fobbe datasets (bverwg, bpatg, bgh_strafsachen)
+uv run python src/main.py --mine --fobbe bverwg bpatg
 ```
 
 Each source is cached locally — re-running skips completed downloads. See [docs/dataset.md](docs/dataset.md) for full source details.
@@ -182,6 +191,9 @@ Sources:
 | Gesetze-im-Internet | Federal laws | Public domain | 6,119 XMLs |
 | OpenLegalData | Court decisions | ODbL | 423,941 docs |
 | Fobbe Corpus | Court decisions | CC0 | 94,583 paragraphs |
+| └ `bverwg` | Bundesverwaltungsgericht | CC0 | ~27,200 decisions |
+| └ `bpatg` | Bundespatentgericht | CC0 | ~30,700 decisions |
+| └ `bgh_strafsachen` | BGH criminal (1950–1999) | CC0 | ~36,000+ decisions |
 | Legal Commons | Court decisions | CC0/ODbL | 445,572 paragraphs |
 | RII | Court decisions | Public domain | 4,989 judgements |
 | DIP Bundestag | Parliamentary docs | Public domain | ~8,880 docs |
@@ -193,13 +205,13 @@ Generate AI German legal text using vLLM (recommended for GPUs) or Ollama (CPU f
 
 ```bash
 # Generate with specific models
-uv run python main.py --generate --models qwen2.5 --temps 0.3 0.7
-uv run python main.py --generate --models mistral --temps 0.3 0.7
-uv run python main.py --generate --models gemma4 --temps 0.3
-uv run python main.py --generate --models gemma4 --temps 0.7
+uv run python src/main.py --generate --models qwen2.5 --temps 0.3 0.7
+uv run python src/main.py --generate --models mistral --temps 0.3 0.7
+uv run python src/main.py --generate --models gemma4 --temps 0.3
+uv run python src/main.py --generate --models gemma4 --temps 0.7
 
 # List available models
-uv run python main.py --list-models
+uv run python src/main.py --list-models
 ```
 
 **Generation is checkpointed** — each model×temperature combination saves to `data/ai_generated/{model}__temp_{temp}.jsonl`. Re-running a combination skips completed files.
@@ -220,7 +232,7 @@ See [docs/setup_cuda_systems.md](docs/setup_cuda_systems.md).
 Build the train/test dataset from mined human and AI texts:
 
 ```bash
-uv run python main.py --preprocess --fobbe --legal-commons --rii
+uv run python src/main.py --preprocess --fobbe --legal-commons --rii
 ```
 
 Specify `--openlegaldata`, `--dip`, `--gesp` to include additional sources.
@@ -238,13 +250,13 @@ Specify `--openlegaldata`, `--dip`, `--gesp` to include additional sources.
 
 ```bash
 # Train all models (LR + RF + GBERT)
-uv run python main.py --train
+uv run python src/main.py --train
 
 # Train specific models
-uv run python main.py --train --lr           # Logistic Regression only
-uv run python main.py --train --rf           # Random Forest only
-uv run python main.py --train --gbert        # GBERT-LoRA only
-uv run python main.py --train --lr --rf      # LR + RF, skip GBERT
+uv run python src/main.py --train --lr           # Logistic Regression only
+uv run python src/main.py --train --rf           # Random Forest only
+uv run python src/main.py --train --gbert        # GBERT-LoRA only
+uv run python src/main.py --train --lr --rf      # LR + RF, skip GBERT
 ```
 
 Models:
@@ -256,13 +268,15 @@ Models:
 
 **GBERT** requires a CUDA GPU (NVIDIA). Training on MPS is ~100× slower.
 
+Also includes **one-class anomaly detection** models (One-Class SVM, Isolation Forest) trained on human texts only, with AI texts used for validation. Run with `--one-class` flag. These were not used in the paper results.
+
 All experiments logged to `mlflow.db` (SQLite). View with `sqlite3 mlflow.db "SELECT * FROM metrics;"`.
 
 ### 5. Evaluation
 
 ```bash
 # Evaluate all trained models on test set
-uv run python main.py --evaluate
+uv run python src/main.py --evaluate
 ```
 
 Logs to MLflow: AUROC, precision/recall/F1/FPR at thresholds [0.5, 0.7, 0.8, 0.9, 0.95], calibrated precision at ≤1% FPR.
@@ -271,19 +285,19 @@ Logs to MLflow: AUROC, precision/recall/F1/FPR at thresholds [0.5, 0.7, 0.8, 0.9
 
 ```bash
 # Single text prediction
-uv run python main.py --predict --text "Die Deutsche Bundesbank wird ermächtigt..."
+uv run python src/main.py --predict --text "Die Deutsche Bundesbank wird ermächtigt..."
 
 # Interactive mode (type text, get prediction)
-uv run python main.py --predict
+uv run python src/main.py --predict
 
 # Batch prediction from file
-uv run python main.py --predict --file input.txt
+uv run python src/main.py --predict --file input.txt
 
 # Specify model
-uv run python main.py --predict --model lr --text "..."
+uv run python src/main.py --predict --model lr --text "..."
 
 # Start API server
-uv run python main.py --serve
+uv run python src/main.py --serve
 ```
 
 ---
@@ -350,13 +364,13 @@ Larger / newer models produce text more similar to human legal writing, evading 
 ## Hardware Notes
 
 | Task | Recommended Hardware | Training Time |
-|---|---|---|---|
-| AI Generation | NVIDIA GPU 16GB+ VRAM | ~3 days (RTX 4080) / ~6 h (H100 vLLM) |
+|---|---|---|
+| AI Generation | NVIDIA GPU 16 GB+ VRAM | ~3 days (RTX 4080) / ~6 h (H100 vLLM) |
 | Preprocessing | Any (CPU) | ~10 min |
 | LR Training | Any (CPU) | ~5 min |
-| RF Training | Any (CPU) | ~12 hours |
-| GBERT Training | **NVIDIA GPU 16GB+** | ~24 hours |
-| Inference | Any | <100ms |
+| RF Training | Any (CPU) | ~3 h |
+| GBERT Training | **NVIDIA GPU 16 GB+** | ~24 h |
+| Inference | Any | <100 ms |
 
 - **MPS (Apple Silicon):** 5-10× slower than CUDA for GBERT. LR/RF are CPU-only.
 - **CPU-only system:** Everything works except generation (requires GPU) and GBERT (impractical).
@@ -388,7 +402,7 @@ All configurable parameters in `config.py`:
 uv run pytest tests/
 
 # Verify imports
-uv run python -c "from scripts.train import train_all; print('OK')"
+uv run python -c "from src.train.train import train_all; print('OK')"
 
 # Lint
 uv run ruff check .
@@ -399,17 +413,17 @@ uv run mypy .
 
 ### Adding a New Source
 
-1. Create `scripts/mining_<name>.py` with a function that writes JSONL to `data/<name>/`
-2. Add config in `config.py` (`<NAME>_DIR = DATA_DIR / "<name>"`)
-3. Add extraction function in `scripts/preprocessing.py`
-4. Register in `main.py` (`--<name>` argument)
+1. Create `src/data/mine/<name>.py` with a function that writes JSONL to `data/<name>/`
+2. Add config in `src/config.py` (`<NAME>_DIR = DATA_DIR / "<name>"`)
+3. Add extraction function in `src/data/process/preprocess.py`
+4. Register in `src/main.py` (`--<name>` argument)
 
 ### Adding a New Model
 
-1. Add training function in `scripts/models/<name>.py`
-2. Register in `scripts/train.py` `train_all()`
-3. Add inference in `scripts/predict.py`
-4. Add CLI flag in `main.py`
+1. Add training function in `src/models/<name>.py`
+2. Register in `src/train/train.py` `train_all()`
+3. Add inference in `src/infer/predict.py`
+4. Add CLI flag in `src/main.py`
 
 ### Experiment Tracking
 
@@ -440,7 +454,7 @@ ORDER BY m.value DESC;
 | Problem | Solution |
 |---|---|
 | `ModuleNotFoundError: spacy` | Run `uv run python -m spacy download de_core_news_sm` |
-| `DIP_API_KEY not set` | Register at [dip.bundestag.de](https://dip.bundestag.de) and set `export DIP_API_KEY=...` |
+| DIP API access denied | API key is bundled in `src/data/mine/dip_bundestag.py`. If it expires, get a new one at [dip.bundestag.de](https://dip.bundestag.de) |
 | `OpenLegalData` access denied | Accept terms at [huggingface.co/datasets/openlegaldata](https://huggingface.co/datasets/openlegaldata), run `huggingface-cli login` |
 | `mlflow.db is locked` | Close other processes / kill stale SQLite locks: `killall sqlite3` |
 | GBERT training stuck / very slow | GBERT needs CUDA (NVIDIA). Use `--lr --rf` on Mac. See [Hardware Notes](#hardware-notes). |
