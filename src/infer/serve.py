@@ -3,16 +3,25 @@ import logging
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
-from config import DEFAULT_THRESHOLD
-from scripts.predict import PredictionPipeline
+from src.config import DEFAULT_THRESHOLD
+from src.infer.predict import PredictionPipeline
 
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="German AI-Text Detector API")
 
-pipeline_lr = PredictionPipeline(model_type="lr", threshold=DEFAULT_THRESHOLD)
-pipeline_rf = PredictionPipeline(model_type="rf", threshold=DEFAULT_THRESHOLD)
-pipeline_gbert = PredictionPipeline(model_type="gbert", threshold=DEFAULT_THRESHOLD)
+_pipelines: dict[str, PredictionPipeline] | None = None
+
+
+def _get_pipeline(model_type: str) -> PredictionPipeline:
+    global _pipelines
+    if _pipelines is None:
+        _pipelines = {
+            "lr": PredictionPipeline(model_type="lr", threshold=DEFAULT_THRESHOLD),
+            "rf": PredictionPipeline(model_type="rf", threshold=DEFAULT_THRESHOLD),
+            "gbert": PredictionPipeline(model_type="gbert", threshold=DEFAULT_THRESHOLD),
+        }
+    return _pipelines[model_type]
 
 
 class PredictRequest(BaseModel):
@@ -30,15 +39,24 @@ class PredictResponse(BaseModel):
     threshold_used: float
 
 
-import uvicorn
-
-
 @app.on_event("startup")
 def on_startup():
     logger.info("Starting German AI-Text Detector API")
-    logger.info(f"  LR pipeline:  loaded={pipeline_lr is not None}")
-    logger.info(f"  RF pipeline:  loaded={pipeline_rf is not None}")
-    logger.info(f"  GBERT pipeline: loaded={pipeline_gbert is not None}")
+    try:
+        _get_pipeline("lr")
+        logger.info("  LR pipeline: loaded")
+    except Exception as e:
+        logger.warning(f"  LR pipeline: failed ({e})")
+    try:
+        _get_pipeline("rf")
+        logger.info("  RF pipeline: loaded")
+    except Exception as e:
+        logger.warning(f"  RF pipeline: failed ({e})")
+    try:
+        _get_pipeline("gbert")
+        logger.info("  GBERT pipeline: loaded")
+    except Exception as e:
+        logger.warning(f"  GBERT pipeline: failed ({e})")
     logger.info(f"  Default threshold: {DEFAULT_THRESHOLD}")
 
 
@@ -53,13 +71,7 @@ def predict(req: PredictRequest):
     if not req.text.strip():
         raise HTTPException(status_code=400, detail="Text cannot be empty")
 
-    if req.model == "gbert":
-        pipeline = pipeline_gbert
-    elif req.model == "rf":
-        pipeline = pipeline_rf
-    else:
-        pipeline = pipeline_lr
-
+    pipeline = _get_pipeline(req.model)
     result = pipeline.predict(req.text)
     logger.info(f"Predict result: {result['label']} (confidence={result['confidence']:.4f})")
 

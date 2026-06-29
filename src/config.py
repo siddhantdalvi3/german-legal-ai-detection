@@ -2,13 +2,15 @@ import os
 import platform
 from pathlib import Path
 
-import torch
-
-PROJECT_ROOT = Path(__file__).parent.absolute()
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 def get_device() -> str:
     """Auto-detect best available compute device: CUDA > MPS > CPU."""
+    try:
+        import torch
+    except ImportError:
+        return "cpu"
     if torch.cuda.is_available():
         return "cuda"
     if torch.backends.mps.is_available():
@@ -26,6 +28,9 @@ def is_macos() -> bool:
 
 DATA_DIR = PROJECT_ROOT / "data"
 PROCESSED_DIR = DATA_DIR / "processed"
+CHECKPOINT_DIR = PROJECT_ROOT / "checkpoints"
+MODELS_DIR = PROJECT_ROOT / "models"
+LOGS_DIR = PROJECT_ROOT / "logs"
 
 GESETZE_DIR = DATA_DIR / "gesetze_im_internet"
 OPENLEGALDATA_DIR = DATA_DIR / "openlegaldata"
@@ -65,9 +70,15 @@ AVAILABLE_MODELS = {
         "name": "jedisct1/gemma-4-12B-it-txt-mlx-8bit",
         "desc": "MLX Gemma 4 12B Instruct 8bit (text-only)",
     },
+    "hf_gemma4": {"type": "hf", "name": "google/gemma-4-12b-it", "desc": "Gemma 4 12B (vLLM)"},
+    "hf_phi4": {"type": "hf", "name": "microsoft/phi-4", "desc": "Phi-4 14B (vLLM)"},
+    "hf_deepseek": {"type": "hf", "name": "deepseek-ai/DeepSeek-R1-Distill-Llama-70B", "desc": "DeepSeek R1 70B (vLLM)"},
+    "hf_qwen2.5": {"type": "hf", "name": "Qwen/Qwen2.5-14B-Instruct", "desc": "Qwen 2.5 14B (vLLM)"},
+    "hf_mistral": {"type": "hf", "name": "mistralai/Mistral-Small-24B-Instruct-2501", "desc": "Mistral Small 24B (vLLM)"},
+    "hf_llama3.1": {"type": "hf", "name": "meta-llama/Llama-3.1-8B-Instruct", "desc": "Llama 3.1 8B (vLLM)"},
 }
 
-DEFAULT_GENERATION_MODELS = [m["name"] for m in AVAILABLE_MODELS.values() if m["type"] == "ollama"]
+DEFAULT_GENERATION_MODELS = [m["name"] for m in AVAILABLE_MODELS.values() if m["type"] in ("ollama", "hf")]
 
 TEMPERATURES = [0.3, 0.7]
 SENTENCES_PER_COMBINATION = 10_000
@@ -84,4 +95,4 @@ MAX_DATE = "2021-12-31"
 RANDOM_SEED = 42
 TEST_SPLIT = 0.1
 
-os.environ["TOKENIZERS_PARALLELISM"] = "false"
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")

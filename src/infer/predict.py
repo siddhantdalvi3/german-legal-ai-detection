@@ -2,15 +2,12 @@ import json
 import logging
 from pathlib import Path
 
-import mlflow
-import torch
-from transformers import AutoTokenizer
-
-from config import (
+from src.config import (
     CLASSIFIER_THRESHOLDS,
     DEFAULT_THRESHOLD,
     BERT_MODEL,
     BERT_MAX_LENGTH,
+    MODELS_DIR,
     get_device,
 )
 
@@ -32,6 +29,7 @@ class PredictionPipeline:
             self._load_sklearn()
 
     def _load_sklearn(self):
+        import mlflow
         from mlflow.sklearn import load_model
 
         client = mlflow.tracking.MlflowClient()
@@ -55,11 +53,14 @@ class PredictionPipeline:
         raise RuntimeError(f"Model not found: baseline_{self.model_type}")
 
     def _load_gbert(self):
+        import mlflow
+        import torch
         from peft import PeftModel
-        from transformers import AutoModelForSequenceClassification
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-        if Path("./models/gbert_lora_best").exists():
-            model_path = "./models/gbert_lora_best"
+        default_path = MODELS_DIR / "gbert_lora_best"
+        if default_path.exists():
+            model_path = str(default_path)
         else:
             client = mlflow.tracking.MlflowClient()
             experiment = client.get_experiment_by_name("gbert_lora")
@@ -75,7 +76,7 @@ class PredictionPipeline:
             run_id = runs[0].info.run_id
             model_uri = f"runs:/{run_id}/model"
             model_path = mlflow.artifacts.download_artifacts(
-                model_uri, dst_path="./models/gbert_mlflow"
+                model_uri, dst_path=str(MODELS_DIR / "gbert_mlflow")
             )
 
         self.model = AutoModelForSequenceClassification.from_pretrained(model_path)
@@ -114,6 +115,8 @@ class PredictionPipeline:
         }
 
     def _predict_gbert(self, text: str) -> dict:
+        import torch
+
         device = next(self.model.parameters()).device
         inputs = self.tokenizer(
             text,

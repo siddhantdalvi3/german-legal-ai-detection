@@ -1,5 +1,5 @@
 import logging
-from typing import Optional
+
 
 from src.config import PROCESSED_DIR
 from src.train.evaluate import load_jsonl
@@ -9,7 +9,7 @@ from src.models.transformer import train_gbert
 logger = logging.getLogger(__name__)
 
 
-def train_all(one_class: bool = False, models: Optional[list[str]] = None,
+def train_all(one_class: bool = False, models: list[str] | None = None,
               resume: bool = False, subsample: int | None = None):
     train_path = PROCESSED_DIR / "train.jsonl"
 

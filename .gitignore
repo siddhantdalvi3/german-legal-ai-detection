@@ -10,7 +10,7 @@ logs/
 /models/
 data/
 german_ai_text_detector.egg-info/
-student_project.pdf
+
 .opencode/
 .env
 paper/*.pdf
@@ -21,8 +21,7 @@ paper/*.blg
 paper/*.out
 paper/*.toc
 paper/*.spl
-PLAN.md
+plan.md
 docs/
-skills-lock.json
 .junie/
-prototype/
+metrics.md

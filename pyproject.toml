@@ -27,10 +27,13 @@ dependencies = [
     "mlx-vlm>=0.4.3; sys_platform == 'darwin'",
     "beautifulsoup4>=4.12.0",
     "lxml>=6.1.1",
+    "pytest>=9.1.1",
 ]
 
 [tool.setuptools.packages.find]
-include = ["scripts*", "utils*"]
+where = ["src"]
+include = ["src*"]
+namespaces = false
 
 [build-system]
 requires = ["setuptools>=75.0"]

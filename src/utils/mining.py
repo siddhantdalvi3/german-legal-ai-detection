@@ -33,7 +33,7 @@ def setup_logging(level: int = logging.INFO):
         root.addHandler(root_handler)
     _LOGGING_CONFIGURED = True
 
-from config import DATA_DIR
+from src.config import DATA_DIR
 
 
 def load_index():

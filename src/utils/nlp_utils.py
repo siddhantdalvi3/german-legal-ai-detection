@@ -2,9 +2,8 @@ import logging
 import re
 
 import spacy
-from spacy.lang.de import German
 
-from config import SPACY_MODEL
+from src.config import SPACY_MODEL
 
 logger = logging.getLogger(__name__)
 

@@ -1,5 +1,4 @@
 import logging
-import os
 from pathlib import Path
 
 import mlflow
@@ -7,7 +6,6 @@ import numpy as np
 import torch
 from datasets import Dataset, load_from_disk
 from peft import LoraConfig, TaskType, get_peft_model
-from sklearn.metrics import confusion_matrix, roc_auc_score
 from transformers import (
     BertConfig,
     BertForSequenceClassification,
@@ -17,17 +15,22 @@ from transformers import (
     EarlyStoppingCallback,
 )
 
-from src.config import BERT_MODEL, BERT_MAX_LENGTH, CLASSIFIER_THRESHOLDS, RANDOM_SEED, get_device, supports_fp16
+from src.config import BERT_MODEL, BERT_MAX_LENGTH, RANDOM_SEED, CHECKPOINT_DIR, MODELS_DIR, LOGS_DIR, get_device, supports_fp16
+from src.utils.metrics import threshold_metrics
 
 logger = logging.getLogger(__name__)
 
-device = get_device()
-logger.info(f"Transformer using device: {device}")
-
-OUTPUT_DIR = "./checkpoints/gbert_lora"
+OUTPUT_DIR = str(CHECKPOINT_DIR / "gbert_lora")
 
 
-def tokenize_function(examples, tokenizer):
+def _get_device() -> str:
+    if not hasattr(_get_device, "_cached"):
+        _get_device._cached = get_device()
+        logger.info(f"Transformer using device: {_get_device._cached}")
+    return _get_device._cached
+
+
+def tokenize_function(examples, tokenizer) -> dict:
     return tokenizer(
         examples["text"],
         padding="max_length",
@@ -36,7 +39,7 @@ def tokenize_function(examples, tokenizer):
     )
 
 
-def prepare_dataset(texts, labels, cache_dir: str | None = None):
+def prepare_dataset(texts, labels, cache_dir: str | None = None) -> tuple:
     if cache_dir is not None and Path(cache_dir).exists():
         logger.info(f"Loading cached dataset from {cache_dir}")
         return load_from_disk(cache_dir), BertTokenizer.from_pretrained(BERT_MODEL)
@@ -72,9 +75,7 @@ def _find_latest_checkpoint() -> str | None:
 
 def create_lora_model(num_labels: int = 2):
     config = BertConfig.from_pretrained(BERT_MODEL, num_labels=num_labels)
-    model = BertForSequenceClassification.from_pretrained(
-        BERT_MODEL, config=config
-    )
+    model = BertForSequenceClassification.from_pretrained(BERT_MODEL, config=config)
 
     lora_config = LoraConfig(
         task_type=TaskType.SEQ_CLS,
@@ -88,37 +89,11 @@ def create_lora_model(num_labels: int = 2):
     return model
 
 
-def compute_metrics(eval_pred):
+def compute_metrics(eval_pred) -> dict[str, float]:
     logits, labels = eval_pred
     probabilities = 1 / (1 + np.exp(-logits))
     y_prob = probabilities[:, 1] if probabilities.ndim > 1 else probabilities
-    metrics = {}
-
-    if len(set(labels)) > 1:
-        metrics["auroc"] = roc_auc_score(labels, y_prob)
-
-    for threshold in CLASSIFIER_THRESHOLDS:
-        y_pred = (y_prob >= threshold).astype(int)
-        cm = confusion_matrix(labels, y_pred, labels=[0, 1]).ravel()
-        tn, fp, fn, tp = cm if len(cm) == 4 else (0, 0, 0, 0)
-        precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
-        recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-        f1 = (
-            2 * precision * recall / (precision + recall)
-            if (precision + recall) > 0
-            else 0.0
-        )
-        specificity = tn / (tn + fp) if (tn + fp) > 0 else 0.0
-        fpr = fp / (fp + tn) if (fp + tn) > 0 else 0.0
-        metrics.update({
-f"precision_at_{threshold}": precision,
-f"recall_at_{threshold}": recall,
-f"f1_at_{threshold}": f1,
-f"specificity_at_{threshold}": specificity,
-f"fpr_at_{threshold}": fpr,
-        })
-
-    return metrics
+    return threshold_metrics(y_prob, labels)
 
 
 def train_gbert(texts_train, labels_train, texts_val, labels_val,
@@ -174,7 +149,7 @@ def train_gbert(texts_train, labels_train, texts_val, labels_val,
         gradient_accumulation_steps=4,
         num_train_epochs=3,
         weight_decay=0.01,
-        logging_dir="./logs",
+        logging_dir=str(LOGS_DIR),
         logging_steps=100,
         load_best_model_at_end=True,
         metric_for_best_model="precision_at_0.9",
@@ -186,6 +161,7 @@ def train_gbert(texts_train, labels_train, texts_val, labels_val,
         ddp_find_unused_parameters=False,
     )
 
+    device = _get_device()
     trainer = Trainer(
         model=model,
         args=training_args,
@@ -220,31 +196,10 @@ def train_gbert(texts_train, labels_train, texts_val, labels_val,
         })
 
         logger.info("gbert training complete, saving model...")
-        model_path = "./models/gbert_lora_best"
+        model_path = str(MODELS_DIR / "gbert_lora_best")
         trainer.save_model(model_path)
         tokenizer.save_pretrained(model_path)
         mlflow.log_artifacts(model_path, artifact_path="gbert_lora_model")
 
         logger.info(f"gbert model saved. Run ID: {run.info.run_id}")
         return model, tokenizer, run.info.run_id
-
-
-def predict_gbert(model, tokenizer, text: str) -> tuple[int, float]:
-    inputs = tokenizer(
-        text,
-        return_tensors="pt",
-        padding=True,
-        truncation=True,
-        max_length=BERT_MAX_LENGTH,
-    ).to(device)
-
-    model.to(device)
-    model.eval()
-    with torch.no_grad():
-        outputs = model(**inputs)
-        logits = outputs.logits
-        probabilities = torch.softmax(logits, dim=-1)
-        y_prob = probabilities[0, 1].item()
-        y_pred = 1 if y_prob >= 0.5 else 0
-
-    return y_pred, y_prob

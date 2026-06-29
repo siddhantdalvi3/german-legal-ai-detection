@@ -1,20 +1,20 @@
-import json
 import logging
 import time
-from collections import defaultdict
+
 
 import mlflow
 import numpy as np
-from sklearn.metrics import confusion_matrix, classification_report, roc_auc_score, roc_curve
+from sklearn.metrics import classification_report
 
-from config import CLASSIFIER_THRESHOLDS
+from src.config import CLASSIFIER_THRESHOLDS
+from src.utils.metrics import threshold_metrics, calibrated_metrics
 
 logger = logging.getLogger(__name__)
 
 MAX_FPR = 0.01
 
 
-def load_jsonl(path):
+def load_jsonl(path) -> tuple[list[str], list[int]]:
     from pathlib import Path
     from tqdm import tqdm
     import json as _json
@@ -32,7 +32,7 @@ def load_jsonl(path):
     return texts, labels
 
 
-def load_jsonl_records(path):
+def load_jsonl_records(path) -> list[dict]:
     from tqdm import tqdm
     import json as _json
     with open(path, encoding="utf-8", errors="replace") as f:
@@ -43,92 +43,18 @@ def load_jsonl_records(path):
     return records
 
 
-def calibrate_threshold(y_prob, y_true, max_fpr=MAX_FPR):
-    fpr, tpr, thresholds = roc_curve(y_true, y_prob)
-    valid = np.where(fpr <= max_fpr)[0]
-    if len(valid) == 0:
-        return CLASSIFIER_THRESHOLDS[0]
-    return float(thresholds[valid[-1]])
-
-
-def _prob_from_oneclass(pipeline, texts):
-    y_pred_raw = pipeline.predict(texts)
-    y_scores_raw = pipeline.decision_function(texts)
-    y_prob = 1 - (y_scores_raw - y_scores_raw.min()) / (y_scores_raw.max() - y_scores_raw.min() + 1e-10)
-    y_pred = np.where(y_pred_raw == 1, 0, 1)
-    return y_prob, y_pred
-
-
-def evaluate_oneclass(pipeline, texts, labels, texts_cal=None, labels_cal=None,
-                      experiment_name: str = "", run_id: str = None):
-    mlflow.set_experiment(experiment_name)
-    cal_suffix = "_cal" if experiment_name else ""
-
-    y_prob, y_pred = _prob_from_oneclass(pipeline, texts)
-    results = _compute_metrics(y_prob, labels, prefix="test")
-
-    if texts_cal is not None and labels_cal is not None:
-        y_prob_cal, _ = _prob_from_oneclass(pipeline, texts_cal)
-        cal_thresh = calibrate_threshold(y_prob_cal, labels_cal)
-        y_pred_cal = (y_prob >= cal_thresh).astype(int)
-        tn, fp, fn, tp = confusion_matrix(labels, y_pred_cal, labels=[0, 1]).ravel()
-        prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
-        rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-        cal_fpr = fp / (fp + tn) if (fp + tn) > 0 else 0.0
-        results[f"test_calibrated_threshold"] = cal_thresh
-        results[f"test_calibrated_precision"] = prec
-        results[f"test_calibrated_recall"] = rec
-        results[f"test_calibrated_fpr"] = cal_fpr
-        mlflow.log_metrics({
-            f"test_calibrated_threshold": cal_thresh,
-            f"test_calibrated_precision": prec,
-            f"test_calibrated_recall": rec,
-            f"test_calibrated_fpr": cal_fpr,
-        })
-
-    logger.info(f"\nOne-Class {experiment_name} — Test Results:")
-    _print_results(results)
-
-    cm = confusion_matrix(labels, y_pred, labels=[0, 1]).ravel()
-    if len(cm) == 4:
-        tn, fp, fn, tp = cm
-    else:
-        tn = fp = fn = tp = 0
-    logger.info(f"  Default-threshold Precision (AI): {tp/(tp+fp):.4f}" if (tp+fp) > 0 else "  Default-threshold Precision: N/A")
-    logger.info(f"  Default-threshold FPR:            {fp/(fp+tn):.4f}" if (fp+tn) > 0 else "  Default-threshold FPR: N/A")
-
-    mlflow.end_run()
-    with mlflow.start_run(run_id=run_id) if run_id else mlflow.start_run():
-        mlflow.log_metrics({f"test_{k}": v for k, v in results.items()})
-
-    return results
-
-
 def evaluate_baseline(pipeline, texts, labels, texts_cal=None, labels_cal=None,
-                      experiment_name: str = "", run_id: str = None):
+                      experiment_name: str = "", run_id: str = None) -> dict:
     mlflow.set_experiment(experiment_name)
 
     y_prob = pipeline.predict_proba(texts)[:, 1]
-    results = _compute_metrics(y_prob, labels, prefix="test")
+    results = threshold_metrics(y_prob, np.array(labels), prefix="test_")
 
     if texts_cal is not None and labels_cal is not None:
         y_prob_cal = pipeline.predict_proba(texts_cal)[:, 1]
-        cal_thresh = calibrate_threshold(y_prob_cal, labels_cal)
-        y_pred_cal = (y_prob >= cal_thresh).astype(int)
-        tn, fp, fn, tp = confusion_matrix(labels, y_pred_cal, labels=[0, 1]).ravel()
-        prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
-        rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-        cal_fpr = fp / (fp + tn) if (fp + tn) > 0 else 0.0
-        results[f"test_calibrated_threshold"] = cal_thresh
-        results[f"test_calibrated_precision"] = prec
-        results[f"test_calibrated_recall"] = rec
-        results[f"test_calibrated_fpr"] = cal_fpr
-        mlflow.log_metrics({
-            f"test_calibrated_threshold": cal_thresh,
-            f"test_calibrated_precision": prec,
-            f"test_calibrated_recall": rec,
-            f"test_calibrated_fpr": cal_fpr,
-        })
+        cal_results = calibrated_metrics(y_prob, np.array(labels), y_prob_cal, np.array(labels_cal), MAX_FPR)
+        results.update(cal_results)
+        mlflow.log_metrics(cal_results)
 
     logger.info(f"\nBaseline {experiment_name} — Test Results:")
     _print_results(results)
@@ -146,37 +72,49 @@ def evaluate_baseline(pipeline, texts, labels, texts_cal=None, labels_cal=None,
     return results
 
 
-def _compute_metrics(y_prob, y_true, prefix: str = ""):
-    metrics = {}
-    if len(set(y_true)) > 1:
-        metrics[f"{prefix}_auroc"] = float(roc_auc_score(y_true, y_prob))
+def evaluate_oneclass(pipeline, texts, labels, texts_cal=None, labels_cal=None,
+                      experiment_name: str = "", run_id: str = None) -> dict:
+    mlflow.set_experiment(experiment_name)
 
-    for threshold in CLASSIFIER_THRESHOLDS:
-        y_pred = (y_prob >= threshold).astype(int)
-        tn, fp, fn, tp = confusion_matrix(y_true, y_pred, labels=[0, 1]).ravel()
-        precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
-        recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-        f1 = (
-            2 * precision * recall / (precision + recall)
-            if (precision + recall) > 0
-            else 0.0
-        )
-        fpr = fp / (fp + tn) if (fp + tn) > 0 else 0.0
-        metrics.update({
-            f"{prefix}_precision_at_{threshold}": precision,
-            f"{prefix}_recall_at_{threshold}": recall,
-            f"{prefix}_f1_at_{threshold}": f1,
-            f"{prefix}_fpr_at_{threshold}": fpr,
-        })
-    return metrics
+    y_prob, y_pred = _prob_from_oneclass(pipeline, texts)
+    results = threshold_metrics(y_prob, np.array(labels), prefix="test_")
+    results.update(_binary_at_default(y_pred, labels))
+
+    if texts_cal is not None and labels_cal is not None:
+        y_prob_cal, _ = _prob_from_oneclass(pipeline, texts_cal)
+        cal_results = calibrated_metrics(y_prob, np.array(labels), y_prob_cal, np.array(labels_cal), MAX_FPR)
+        results.update(cal_results)
+        mlflow.log_metrics(cal_results)
+
+    logger.info(f"\nOne-Class {experiment_name} — Test Results:")
+    _print_results(results)
+
+    mlflow.end_run()
+    with mlflow.start_run(run_id=run_id) if run_id else mlflow.start_run():
+        mlflow.log_metrics({f"test_{k}": v for k, v in results.items()})
+
+    return results
 
 
-def _print_results(metrics):
+def _prob_from_oneclass(pipeline, texts) -> tuple[np.ndarray, np.ndarray]:
+    y_pred_raw = pipeline.predict(texts)
+    y_scores_raw = pipeline.decision_function(texts)
+    y_prob = 1 - (y_scores_raw - y_scores_raw.min()) / (y_scores_raw.max() - y_scores_raw.min() + 1e-10)
+    y_pred = np.where(y_pred_raw == 1, 0, 1)
+    return y_prob, y_pred
+
+
+def _binary_at_default(y_pred, y_true) -> dict:
+    from src.utils.metrics import binary_metrics
+    return binary_metrics(np.array(y_true), y_pred)
+
+
+def _print_results(metrics: dict) -> None:
     for k, v in metrics.items():
         logger.info(f"  {k}: {v:.4f}")
 
 
-def _progress(msg: str):
+def _progress(msg: str) -> None:
     logger.info(f"[{time.strftime('%H:%M:%S')}] {msg}")
 
 
@@ -196,8 +134,8 @@ for family, sources in AI_SOURCE_FAMILIES.items():
 def cross_validate_baselines(train_records, test_records,
                              calibrate: bool = True,
                              holdout_mode: str = "family",
-                             models: Optional[list[str]] = None):
-    from scripts.models.baseline import (
+                             models: list[str] | None = None) -> dict:
+    from src.models.baseline import (
         train_logistic_regression_from_features,
         train_random_forest_from_features,
     )
@@ -226,7 +164,7 @@ def cross_validate_baselines(train_records, test_records,
 
     logger.info(f"Cross-validating across {len(group_names)} held-out groups: {group_names}")
 
-    from scripts.models.features import build_tfidf_vectorizer
+    from src.models.features import build_tfidf_vectorizer
     _progress("Fitting TF-IDF on full dataset...")
     all_texts = [r["text"] for r in human_train + ai_train + human_test + ai_test]
     tfidf_global = build_tfidf_vectorizer()
@@ -293,21 +231,11 @@ def cross_validate_baselines(train_records, test_records,
                 X_train, tl, X_val, vl,
                 experiment_name=f"cv_lr_holdout_{held_out}")
             y_prob = lr_model.predict_proba(X_test)[:, 1]
-            lr_results = _compute_metrics(y_prob, test_labels, prefix="test")
+            lr_results = threshold_metrics(y_prob, np.array(test_labels), prefix="test_")
             if calibrate:
                 cal_y_prob = lr_model.predict_proba(X_val)[:, 1]
-                cal_thresh = calibrate_threshold(cal_y_prob, vl)
-                y_pred_cal = (y_prob >= cal_thresh).astype(int)
-                tn, fp, fn, tp = confusion_matrix(test_labels, y_pred_cal, labels=[0, 1]).ravel()
-                prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
-                rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-                cal_fpr = fp / (fp + tn) if (fp + tn) > 0 else 0.0
-                lr_results.update({
-                    "test_calibrated_threshold": cal_thresh,
-                    "test_calibrated_precision": prec,
-                    "test_calibrated_recall": rec,
-                    "test_calibrated_fpr": cal_fpr,
-                })
+                cal_results = calibrated_metrics(y_prob, np.array(test_labels), cal_y_prob, np.array(vl), MAX_FPR)
+                lr_results.update(cal_results)
             _print_results(lr_results)
             mlflow.end_run()
             with mlflow.start_run(run_id=lr_id):
@@ -322,21 +250,11 @@ def cross_validate_baselines(train_records, test_records,
                 X_train, tl, X_val, vl,
                 experiment_name=f"cv_rf_holdout_{held_out}")
             y_prob = rf_model.predict_proba(X_test)[:, 1]
-            rf_results = _compute_metrics(y_prob, test_labels, prefix="test")
+            rf_results = threshold_metrics(y_prob, np.array(test_labels), prefix="test_")
             if calibrate:
                 cal_y_prob = rf_model.predict_proba(X_val)[:, 1]
-                cal_thresh = calibrate_threshold(cal_y_prob, vl)
-                y_pred_cal = (y_prob >= cal_thresh).astype(int)
-                tn, fp, fn, tp = confusion_matrix(test_labels, y_pred_cal, labels=[0, 1]).ravel()
-                prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
-                rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
-                cal_fpr = fp / (fp + tn) if (fp + tn) > 0 else 0.0
-                rf_results.update({
-                    "test_calibrated_threshold": cal_thresh,
-                    "test_calibrated_precision": prec,
-                    "test_calibrated_recall": rec,
-                    "test_calibrated_fpr": cal_fpr,
-                })
+                cal_results = calibrated_metrics(y_prob, np.array(test_labels), cal_y_prob, np.array(vl), MAX_FPR)
+                rf_results.update(cal_results)
             _print_results(rf_results)
             mlflow.end_run()
             with mlflow.start_run(run_id=rf_id):
