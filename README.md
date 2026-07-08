@@ -1,8 +1,6 @@
-# German AI-Text Detector (Law & Public Administration)
+# German Legal AI-Text Detection
 
-Detect AI-generated German legal and administrative texts with a focus on minimizing false positives.
-
-**Headline results:** GBERT-LoRA achieves **AUROC 0.992** / **92.5% recall** at **2.2% FPR**; Logistic Regression + character n-grams achieves **AUROC 0.989** / **98.6% calibrated precision** at **≤1% FPR** on 282K held-out test sentences.
+Character-level and transformer-based detection of AI-generated German legal text. Trained on 2M+ sentences from federal statutes, court decisions, and parliamentary records across 7 human sources, with AI text from 8 LLMs (Qwen, Gemma, Mistral, Phi-4). GBERT-LoRA achieves 0.992 AUROC; Logistic Regression achieves 98.6% precision at ≤1% FPR.
 
 ---
 
