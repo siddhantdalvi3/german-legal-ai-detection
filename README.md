@@ -49,10 +49,11 @@ uv run python src/main.py --predict --text "Die Deutsche Bundesbank wird ermäch
 ## Project Structure
 
 ```
-├── main.py                          # Pipeline orchestrator (CLI entry point)
-├── config.py                        # Central configuration
 ├── pyproject.toml                   # Dependencies (uv)
 ├── src/
+│   ├── main.py                      # Pipeline orchestrator + CLI entry point
+│   ├── cli.py                       # Argparse + dispatch
+│   ├── config.py                    # Central configuration
 │   ├── data/
 │   │   ├── mine/                    # Human text source miners
 │   │   │   ├── gesetze.py           #   Gesetze-im-Internet
@@ -64,16 +65,16 @@ uv run python src/main.py --predict --text "Die Deutsche Bundesbank wird ermäch
 │   │   │   ├── gesp.py              #   GESP state courts
 │   │   │   └── report_sources.py    #   Data source report
 │   │   ├── generate/                # AI text generation
-│   │   │   └── generate.py           #   Ollama/MLX/vLLM generation
+│   │   │   └── generate.py          #   Ollama/MLX/vLLM generation
 │   │   └── process/                 # Data processing
-│   │       ├── preprocess.py        #   Clean, segment, deduplicate
+│   │       ├── preprocess.py        #   Clean, segment, deduplicate (with sentence cache)
 │   │       ├── presplit_cache.py    #   spaCy pre-split for large sources
 │   │       ├── extract_topics.py    #   Topic extraction for AI prompts
 │   │       └── build_hard_set.py    #   Build hard test set (Wikipedia)
 │   ├── models/                      # Model definitions
 │   │   ├── features.py              #   TF-IDF + statistical features
 │   │   ├── baseline.py              #   Logistic Regression + RF
-│   │   ├── transformer.py           #   gbert-base + LoRA
+│   │   ├── transformer.py           #   GBERT + multi-transformer LoRA (AutoModel)
 │   │   └── oneclass.py              #   OneClassSVM + IsolationForest
 │   ├── train/                       # Training + evaluation
 │   │   ├── train.py                 #   Training orchestrator
@@ -82,6 +83,8 @@ uv run python src/main.py --predict --text "Die Deutsche Bundesbank wird ermäch
 │   │   ├── predict.py               #   CLI inference pipeline
 │   │   └── serve.py                 #   FastAPI server
 │   └── utils/                       # Shared utilities
+│       ├── env.py                   #   Environment setup + stage decorator
+│       ├── metrics.py               #   Shared binary/calibrated metrics
 │       ├── mining.py                #   Download/cache helpers
 │       └── nlp_utils.py             #   XML parsing, sentence split
 ├── data/                            # Raw + processed data (gitignored)
@@ -246,6 +249,8 @@ Specify `--openlegaldata`, `--dip`, `--gesp` to include additional sources.
 
 **Output:** ~2.63M train sentences + ~282K test sentences in `data/processed/`.
 
+**Sentence cache:** After the first run, `data/processed/sentences_cache.jsonl` saves the sentence-split result. Subsequent `--preprocess` runs load from cache and skip extraction/dedup/splitting. Use `--force-rebuild` to regenerate from scratch.
+
 ### 4. Training
 
 ```bash
@@ -253,10 +258,13 @@ Specify `--openlegaldata`, `--dip`, `--gesp` to include additional sources.
 uv run python src/main.py --train
 
 # Train specific models
-uv run python src/main.py --train --lr           # Logistic Regression only
-uv run python src/main.py --train --rf           # Random Forest only
-uv run python src/main.py --train --gbert        # GBERT-LoRA only
-uv run python src/main.py --train --lr --rf      # LR + RF, skip GBERT
+uv run python src/main.py --train --lr                  # Logistic Regression only
+uv run python src/main.py --train --rf                  # Random Forest only
+uv run python src/main.py --train --gbert               # GBERT-LoRA (default transformer)
+uv run python src/main.py --train --lr --rf             # LR + RF, skip GBERT
+uv run python src/main.py --train --gbert --model-name xlm-roberta    # XLM-RoBERTa
+uv run python src/main.py --train --gbert --model-name deberta-v3     # DeBERTa-v3
+uv run python src/main.py --train --gbert --model-name german-bert    # German BERT
 ```
 
 Models:
@@ -264,9 +272,14 @@ Models:
 |---|---|---|---|
 | Logistic Regression | TF-IDF char n-grams (2-5) | ~5 min | Best accuracy |
 | Random Forest | TF-IDF char n-grams (2-5) | ~12 hours | Lower FPR, lower recall |
-| GBERT-LoRA | gbert-base + LoRA | ~24h (CUDA) | SOTA comparison |
+| GBERT-LoRA | `deepset/gbert-base` + LoRA | ~24h (CUDA) | SOTA comparison |
+| XLM-RoBERTa | `xlm-roberta-base` + LoRA | ~24h (CUDA) | Multilingual baseline |
+| German BERT | `dbmdz/bert-base-german-cased` + LoRA | ~24h (CUDA) | German-only baseline |
+| DeBERTa-v3 | `microsoft/deberta-v3-base` + LoRA | ~24h (CUDA) | Top performer in MDAIGT 2025 |
 
-**GBERT** requires a CUDA GPU (NVIDIA). Training on MPS is ~100× slower.
+**Transformer models** require a CUDA GPU (NVIDIA). Training on MPS is ~100× slower.
+
+Default transformer model is GBERT. Use `--model-name` to switch between models registered in `AVAILABLE_TRANSFORMER_MODELS` in `config.py`.
 
 Also includes **one-class anomaly detection** models (One-Class SVM, Isolation Forest) trained on human texts only, with AI texts used for validation. Run with `--one-class` flag. These were not used in the paper results.
 
@@ -364,12 +377,12 @@ Larger / newer models produce text more similar to human legal writing, evading 
 ## Hardware Notes
 
 | Task | Recommended Hardware | Training Time |
-|---|---|---|
+|---|---|---|---|
 | AI Generation | NVIDIA GPU 16 GB+ VRAM | ~3 days (RTX 4080) / ~6 h (H100 vLLM) |
-| Preprocessing | Any (CPU) | ~10 min |
+| Preprocessing | Any (CPU) | ~10 min (cached) / ~45 min (fresh) |
 | LR Training | Any (CPU) | ~5 min |
 | RF Training | Any (CPU) | ~3 h |
-| GBERT Training | **NVIDIA GPU 16 GB+** | ~24 h |
+| GBERT / XLM-R / DeBERTa Training | **NVIDIA GPU 16 GB+** | ~24 h per model |
 | Inference | Any | <100 ms |
 
 - **MPS (Apple Silicon):** 5-10× slower than CUDA for GBERT. LR/RF are CPU-only.
@@ -384,7 +397,8 @@ All configurable parameters in `config.py`:
 | Parameter | Default | Description |
 |---|---|---|
 | `SPACY_MODEL` | `de_core_news_sm` | spaCy model for sentence splitting |
-| `BERT_MODEL` | `deepset/gbert-base` | Transformer model for GBERT |
+| `BERT_MODEL` | `deepset/gbert-base` | Default transformer model for GBERT |
+| `AVAILABLE_TRANSFORMER_MODELS` | gbert, german-bert, xlm-roberta, deberta-v3 | Transformer model registry (see `config.py`) |
 | `CLASSIFIER_THRESHOLDS` | [0.5, 0.7, 0.8, 0.9, 0.95] | Evaluation thresholds |
 | `DEFAULT_THRESHOLD` | 0.9 | Inference threshold |
 | `MAX_DATE` | 2021-12-31 | All human data must predate this |
@@ -423,7 +437,11 @@ uv run mypy .
 1. Add training function in `src/models/<name>.py`
 2. Register in `src/train/train.py` `train_all()`
 3. Add inference in `src/infer/predict.py`
-4. Add CLI flag in `src/main.py`
+4. Add CLI flag in `src/cli.py`
+
+For transformer models specifically:
+1. Add to `AVAILABLE_TRANSFORMER_MODELS` dict in `src/config.py`
+2. The `--model-name` CLI arg will automatically pick it up (no code change needed)
 
 ### Experiment Tracking
 
