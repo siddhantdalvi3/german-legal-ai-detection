@@ -2,7 +2,7 @@
 
 Detect AI-generated German legal and administrative texts with a focus on minimizing false positives.
 
-**Headline result:** Logistic Regression + character n-grams achieves **AUROC 0.989**, **98.6% calibrated precision** at **≤1% FPR** on 282K held-out test sentences.
+**Headline results:** GBERT-LoRA achieves **AUROC 0.992** / **92.5% recall** at **2.2% FPR**; Logistic Regression + character n-grams achieves **AUROC 0.989** / **98.6% calibrated precision** at **≤1% FPR** on 282K held-out test sentences.
 
 ---
 
@@ -97,17 +97,11 @@ uv run python src/main.py --predict --text "Die Deutsche Bundesbank wird ermäch
 │   ├── gesp/                        # GESP state court cache
 │   ├── ai_generated/                # AI-generated texts per model×temp
 │   └── processed/                   # train.jsonl + test.jsonl (final dataset)
-├── paper/                           # LaTeX paper + bibliography
-│   └── paper.tex
-├── docs/                            # Detailed documentation
-│   ├── architecture.md              # Pipeline architecture
-│   ├── dataset.md                   # Full dataset source details
-│   ├── evaluation.md                # Evaluation results
-│   ├── setup_cuda_systems.md        # CUDA system setup guide
-│   └── lit_review/                  # Literature review notes
-├── checkpoints/                     # Model checkpoints (GBERT)
-├── models/                          # Saved models (GBERT-LoRA)
-└── mlflow.db                        # MLflow SQLite experiment database
+├── paper/                           # LaTeX paper + bibliography (local only)
+├── docs/                            # Detailed documentation (local only)
+├── checkpoints/                     # Model checkpoints (local only)
+├── models/                          # Saved models (local only)
+└── mlflow.db                        # MLflow experiment database (local only)
 ```
 
 ---
@@ -136,7 +130,7 @@ uv run python src/main.py --predict --text "Die Deutsche Bundesbank wird ermäch
 
 Each step is idempotent — re-running skips already-completed stages.
 
-See [docs/architecture.md](docs/architecture.md) for detailed data flow and design decisions.
+See `docs/architecture.md` (local only) for detailed data flow and design decisions.
 
 ---
 
@@ -186,7 +180,7 @@ uv run python src/main.py --mine --fobbe --legal-commons --rii
 uv run python src/main.py --mine --fobbe bverwg bpatg
 ```
 
-Each source is cached locally — re-running skips completed downloads. See [docs/dataset.md](docs/dataset.md) for full source details.
+Each source is cached locally — re-running skips completed downloads.
 
 Sources:
 | Source | Type | License | Size |
@@ -201,6 +195,8 @@ Sources:
 | RII | Court decisions | Public domain | 4,989 judgements |
 | DIP Bundestag | Parliamentary docs | Public domain | ~8,880 docs |
 | GESP | State court decisions | Public domain | All 16 states |
+
+Use `--gesp-all` to download all files from all states (no per-state cap).
 
 ### 2. AI Generation
 
@@ -228,7 +224,7 @@ uv run python src/main.py --list-models
 > 4. **Runpod H100 (Ollama)** — 80 GB VRAM unlocked all models concurrently; Ollama left throughput on the table (no PagedAttention, no continuous batching)
 > 5. **Runpod H100 (vLLM)** — vLLM's PagedAttention and continuous batching gave 2–5× more tokens/sec than Ollama on the same hardware; final and most efficient setup
 
-See [docs/setup_cuda_systems.md](docs/setup_cuda_systems.md).
+See `docs/setup_cuda_systems.md` (local only).
 
 ### 3. Preprocessing
 
@@ -238,7 +234,7 @@ Build the train/test dataset from mined human and AI texts:
 uv run python src/main.py --preprocess --fobbe --legal-commons --rii
 ```
 
-Specify `--openlegaldata`, `--dip`, `--gesp` to include additional sources.
+Specify `--openlegaldata`, `--dip`, `--gesp` to include additional sources. Use `--force-rebuild` to skip the sentence cache and regenerate from scratch.
 
 **Pipeline:**
 1. Load all sources (paragraph-level)
@@ -263,23 +259,23 @@ uv run python src/main.py --train --rf                  # Random Forest only
 uv run python src/main.py --train --gbert               # GBERT-LoRA (default transformer)
 uv run python src/main.py --train --lr --rf             # LR + RF, skip GBERT
 uv run python src/main.py --train --gbert --model-name xlm-roberta    # XLM-RoBERTa
-uv run python src/main.py --train --gbert --model-name deberta-v3     # DeBERTa-v3
-uv run python src/main.py --train --gbert --model-name german-bert    # German BERT
+uv run python src/main.py --train --gbert --model-name german-bert   # German BERT
+uv run python src/main.py --train --gbert --resume                    # Resume from checkpoint
+uv run python src/main.py --train --gbert --subsample 50000          # Train on 50K sentences
 ```
 
 Models:
 | Model | Features | Training Time | Notes |
 |---|---|---|---|
 | Logistic Regression | TF-IDF char n-grams (2-5) | ~5 min | Best accuracy |
-| Random Forest | TF-IDF char n-grams (2-5) | ~12 hours | Lower FPR, lower recall |
-| GBERT-LoRA | `deepset/gbert-base` + LoRA | ~24h (CUDA) | SOTA comparison |
-| XLM-RoBERTa | `xlm-roberta-base` + LoRA | ~24h (CUDA) | Multilingual baseline |
-| German BERT | `dbmdz/bert-base-german-cased` + LoRA | ~24h (CUDA) | German-only baseline |
-| DeBERTa-v3 | `microsoft/deberta-v3-base` + LoRA | ~24h (CUDA) | Top performer in MDAIGT 2025 |
+| Random Forest | TF-IDF char n-grams (2-5) | ~3 h | Lower FPR, lower recall |
+| GBERT-LoRA | `deepset/gbert-base` + LoRA | ~5h (A40) | SOTA comparison |
+| XLM-RoBERTa | `xlm-roberta-base` + LoRA | ~6h (A40) | Multilingual baseline |
+| German BERT | `dbmdz/bert-base-german-cased` + LoRA | ~5h (A40) | German-only baseline |
 
 **Transformer models** require a CUDA GPU (NVIDIA). Training on MPS is ~100× slower.
 
-Default transformer model is GBERT. Use `--model-name` to switch between models registered in `AVAILABLE_TRANSFORMER_MODELS` in `config.py`.
+Default transformer model is GBERT. Use `--model-name` to switch between models: `gbert`, `german-bert`, `xlm-roberta` (registered in `AVAILABLE_TRANSFORMER_MODELS` in `config.py`).
 
 Also includes **one-class anomaly detection** models (One-Class SVM, Isolation Forest) trained on human texts only, with AI texts used for validation. Run with `--one-class` flag. These were not used in the paper results.
 
@@ -290,6 +286,9 @@ All experiments logged to `mlflow.db` (SQLite). View with `sqlite3 mlflow.db "SE
 ```bash
 # Evaluate all trained models on test set
 uv run python src/main.py --evaluate
+
+# Leave-one-family-out cross-validation
+uv run python src/main.py --cross-validate
 ```
 
 Logs to MLflow: AUROC, precision/recall/F1/FPR at thresholds [0.5, 0.7, 0.8, 0.9, 0.95], calibrated precision at ≤1% FPR.
@@ -319,15 +318,14 @@ uv run python src/main.py --serve
 
 ### Test Set (282K held-out sentences)
 
-| Metric | LR | RF |
-|---|---|---|
-| **AUROC** | **0.989** | 0.985 |
-| **Calibrated precision** | **0.986** | 0.984 |
-| **Calibrated recall** | **0.829** | 0.796 |
-| **Calibrated FPR** | 0.009 | **0.010** |
-| **Calibrated threshold** | 0.906 | 0.676 |
-| F1@0.5 | **0.942** | 0.929 |
-| F1@0.9 | **0.903** | 0.552 |
+| Metric | LR | RF | GBERT |
+|---|---|---|---|---|
+| **AUROC** | 0.989 | 0.985 | **0.992** |
+| F1@0.5 | **0.942** | 0.929 | — |
+| F1@0.9 | **0.903** | 0.552 | — |
+| **Calibrated precision** | **0.986** | 0.984 | N/A |
+| **Calibrated recall** | 0.829 | 0.796 | N/A |
+| **Calibrated FPR** | **0.009** | 0.010 | N/A |
 
 ### LR Performance at Different Thresholds
 
@@ -339,7 +337,9 @@ uv run python src/main.py --serve
 | **0.9** | **0.986** | 0.834 | 0.903 | **0.010** |
 | 0.95 | 0.992 | 0.775 | 0.870 | 0.005 |
 
-Logistic Regression is the recommended model — simpler, faster, and better performing than RF. At the calibrated threshold (0.906), it achieves **98.6% precision** with **≤1% false positive rate**.
+**GBERT-LoRA** achieves the highest AUROC (0.992) with **92.5% recall at 2.2% FPR** (threshold 0.9). It excels at recall compared to LR but requires a GPU and ~5-6h to train.
+
+**Logistic Regression** is the recommended model for CPU-only setups — simpler, faster, and better for low-FPR applications. At the calibrated threshold (0.906), it achieves **98.6% precision** with **≤1% false positive rate**.
 
 ### Per-Source False Positive Rate (LR @ 0.906)
 
@@ -382,7 +382,7 @@ Larger / newer models produce text more similar to human legal writing, evading 
 | Preprocessing | Any (CPU) | ~10 min (cached) / ~45 min (fresh) |
 | LR Training | Any (CPU) | ~5 min |
 | RF Training | Any (CPU) | ~3 h |
-| GBERT / XLM-R / DeBERTa Training | **NVIDIA GPU 16 GB+** | ~24 h per model |
+| GBERT / XLM-R / German BERT Training | **NVIDIA GPU 16 GB+** (A40 tested) | ~5-6 h per model |
 | Inference | Any | <100 ms |
 
 - **MPS (Apple Silicon):** 5-10× slower than CUDA for GBERT. LR/RF are CPU-only.
@@ -398,7 +398,7 @@ All configurable parameters in `config.py`:
 |---|---|---|
 | `SPACY_MODEL` | `de_core_news_sm` | spaCy model for sentence splitting |
 | `BERT_MODEL` | `deepset/gbert-base` | Default transformer model for GBERT |
-| `AVAILABLE_TRANSFORMER_MODELS` | gbert, german-bert, xlm-roberta, deberta-v3 | Transformer model registry (see `config.py`) |
+| `AVAILABLE_TRANSFORMER_MODELS` | gbert, german-bert, xlm-roberta | Transformer model registry (see `config.py`) |
 | `CLASSIFIER_THRESHOLDS` | [0.5, 0.7, 0.8, 0.9, 0.95] | Evaluation thresholds |
 | `DEFAULT_THRESHOLD` | 0.9 | Inference threshold |
 | `MAX_DATE` | 2021-12-31 | All human data must predate this |
@@ -483,14 +483,12 @@ ORDER BY m.value DESC;
 ## Docs
 
 | Document | Description |
-|---|---|
-| [docs/architecture.md](docs/architecture.md) | Detailed pipeline architecture and data flow |
-| [docs/dataset.md](docs/dataset.md) | Full source details, schemas, and composition |
-| [docs/evaluation.md](docs/evaluation.md) | Complete evaluation results and analysis |
-| [docs/setup_cuda_systems.md](docs/setup_cuda_systems.md) | CUDA generation setup |
-| [docs/lit_review/](docs/lit_review/) | Literature review notes |
-| [paper/paper.tex](paper/paper.tex) | Conference paper (LaTeX) |
-| [PLAN.md](PLAN.md) | Design decisions and trade-off analysis |
+|---|---|---|
+| `docs/architecture.md` (local) | Detailed pipeline architecture and data flow |
+| `docs/dataset.md` (local) | Full source details, schemas, and composition |
+| `docs/evaluation.md` (local) | Complete evaluation results and analysis |
+| `docs/setup_cuda_systems.md` (local) | CUDA generation setup |
+| `docs/theory.md` (local) | Extended experiment theory and design decisions |
 
 ---
 
