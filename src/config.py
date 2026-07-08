@@ -28,6 +28,7 @@ def is_macos() -> bool:
 
 DATA_DIR = PROJECT_ROOT / "data"
 PROCESSED_DIR = DATA_DIR / "processed"
+SENTENCE_CACHE_PATH = PROCESSED_DIR / "sentences_cache.jsonl"
 CHECKPOINT_DIR = PROJECT_ROOT / "checkpoints"
 MODELS_DIR = PROJECT_ROOT / "models"
 LOGS_DIR = PROJECT_ROOT / "logs"
@@ -85,6 +86,12 @@ SENTENCES_PER_COMBINATION = 10_000
 
 SPACY_MODEL = "de_core_news_sm"
 BERT_MODEL = "deepset/gbert-base"
+DEFAULT_TRANSFORMER_MODEL = "gbert"
+AVAILABLE_TRANSFORMER_MODELS = {
+    "gbert": "deepset/gbert-base",
+    "german-bert": "dbmdz/bert-base-german-cased",
+    "xlm-roberta": "xlm-roberta-base",
+}
 BERT_MAX_LENGTH = 256
 
 CLASSIFIER_THRESHOLDS = [0.5, 0.7, 0.8, 0.9, 0.95]
