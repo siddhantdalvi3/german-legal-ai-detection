@@ -8,19 +8,12 @@ mlflow.db
 checkpoints/
 logs/
 /models/
-data/
+/data/
 german_ai_text_detector.egg-info/
 
 .opencode/
 .env
-paper/*.pdf
-paper/*.log
-paper/*.aux
-paper/*.bbl
-paper/*.blg
-paper/*.out
-paper/*.toc
-paper/*.spl
+paper/
 plan.md
 docs/
 .junie/
