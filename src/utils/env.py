@@ -1,3 +1,4 @@
+import importlib
 import logging
 import subprocess
 import sys
@@ -38,11 +39,9 @@ def setup_environment():
 
     if device == "cuda":
         logger.info("Checking vLLM (CUDA detected)...")
-        try:
-            import vllm
-
+        if importlib.util.find_spec("vllm") is not None:
             logger.info("  ✓ vLLM available")
-        except ImportError:
+        else:
             logger.warning("  ✗ vLLM not found. Falling back to Ollama.")
             try:
                 subprocess.run(["ollama", "--version"], capture_output=True, check=True)
@@ -51,11 +50,9 @@ def setup_environment():
                 logger.warning("  ✗ Ollama not found either.")
     elif device == "mps" or is_macos():
         logger.info("Checking MLX (MPS detected)...")
-        try:
-            import mlx_lm
-
+        if importlib.util.find_spec("mlx_lm") is not None:
             logger.info("  ✓ MLX available")
-        except ImportError:
+        else:
             logger.warning("  ✗ MLX not found. Falling back to Ollama.")
             try:
                 subprocess.run(["ollama", "--version"], capture_output=True, check=True)

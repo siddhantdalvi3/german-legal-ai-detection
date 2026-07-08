@@ -11,8 +11,12 @@ if sys.platform == "win32":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
+import logging
+
 from src.utils.env import stage
-from src.utils.mining import logger, setup_logging
+from src.utils.mining import setup_logging
+
+logger = logging.getLogger(__name__)
 
 
 @stage
@@ -113,6 +117,7 @@ def preprocess(
     use_legal_commons: bool = False,
     use_dip: bool = False,
     use_gesp: bool = False,
+    force_rebuild: bool = False,
 ):
     from src.data.process.preprocess import build_dataset
 
@@ -123,19 +128,22 @@ def preprocess(
         use_legal_commons=use_legal_commons,
         use_dip=use_dip,
         use_gesp=use_gesp,
+        force_rebuild=force_rebuild,
     )
 
 
 @stage
 def train(one_class: bool = False, models: list[str] | None = None,
-          resume: bool = False, subsample: int | None = None):
+          resume: bool = False, subsample: int | None = None,
+          model_name: str | None = None):
     from src.train.train import train_all
 
-    train_all(one_class=one_class, models=models, resume=resume, subsample=subsample)
+    train_all(one_class=one_class, models=models, resume=resume, subsample=subsample,
+              model_name=model_name)
 
 
 @stage
-def cross_validate():
+def cross_validate(models: list[str] | None = None):
     from src.config import PROCESSED_DIR
     from src.train.evaluate import cross_validate_baselines, load_jsonl_records
 
@@ -149,13 +157,12 @@ def cross_validate():
     train_records = load_jsonl_records(train_path)
     test_records = load_jsonl_records(test_path)
 
-    cross_validate_baselines(train_records, test_records)
+    cross_validate_baselines(train_records, test_records, models=models)
 
 
 @stage
 def evaluate(one_class: bool = False):
     from src.config import PROCESSED_DIR
-    from src.train.evaluate import load_jsonl
 
     train_path = PROCESSED_DIR / "train.jsonl"
     test_path = PROCESSED_DIR / "test.jsonl"
@@ -168,6 +175,7 @@ def evaluate(one_class: bool = False):
         _evaluate_oneclass(train_path, test_path)
     else:
         _evaluate_binary(train_path, test_path)
+    _evaluate_transformer(test_path)
 
 
 def _evaluate_oneclass(train_path, test_path):
@@ -177,7 +185,7 @@ def _evaluate_oneclass(train_path, test_path):
     texts_test, labels_test = load_jsonl(test_path)
     texts_train, labels_train = load_jsonl(train_path)
 
-    human_mask = [l == 0 for l in labels_train]
+    human_mask = [lb == 0 for lb in labels_train]
     texts_train_human = [t for t, m in zip(texts_train, human_mask) if m]
     split = int(len(texts_train_human) * 0.9)
     texts_cal = texts_train_human[split:]
@@ -253,14 +261,47 @@ def _evaluate_binary(train_path, test_path):
     logger.info(f"RF done ({_time.time() - _rf_start:.0f}s)")
 
 
+def _evaluate_transformer(test_path):
+    from src.config import MODELS_DIR, BERT_MODEL, get_device
+    from src.train.evaluate import evaluate_transformer, load_jsonl
+
+    model_dir = MODELS_DIR / "gbert_lora_best"
+    if not model_dir.exists():
+        logger.info("No gbert model found, skipping transformer evaluation")
+        return
+
+    logger.info("Loading gbert model for evaluation...")
+    from peft import PeftModel
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+    base = AutoModelForSequenceClassification.from_pretrained(BERT_MODEL)
+    model = PeftModel.from_pretrained(base, str(model_dir))
+    tokenizer = AutoTokenizer.from_pretrained(str(model_dir))
+    device = get_device()
+    model.to(device)
+    model.eval()
+
+    texts_test, labels_test = load_jsonl(test_path)
+    valid_mask = [len(t) > 0 for t in texts_test]
+    texts_test = [t for t, m in zip(texts_test, valid_mask) if m]
+    labels_test = [lb for lb, m in zip(labels_test, valid_mask) if m]
+    logger.info(f"Evaluating gbert on test set: {len(texts_test)} sentences")
+
+    evaluate_transformer(
+        model, tokenizer, texts_test, labels_test,
+        experiment_name="gbert_lora",
+    )
+
+
 @stage
 def predict(args):
     from src.infer.predict import PredictionPipeline
 
     pipeline = PredictionPipeline(model_type=args.model, threshold=args.threshold)
 
-    if args.text:
-        result = pipeline.predict(args.text)
+    text = args.text or (args.predict if isinstance(args.predict, str) else None)
+    if text:
+        result = pipeline.predict(text)
         import json as j
 
         print(j.dumps(result, indent=2, ensure_ascii=False))

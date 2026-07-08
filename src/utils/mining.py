@@ -3,6 +3,8 @@ import logging
 import zipfile
 from pathlib import Path
 
+from src.config import DATA_DIR
+
 import colorlog
 
 handler = colorlog.StreamHandler()
@@ -32,8 +34,6 @@ def setup_logging(level: int = logging.INFO):
         ))
         root.addHandler(root_handler)
     _LOGGING_CONFIGURED = True
-
-from src.config import DATA_DIR
 
 
 def load_index():

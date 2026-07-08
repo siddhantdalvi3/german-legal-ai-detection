@@ -54,7 +54,6 @@ class PredictionPipeline:
 
     def _load_gbert(self):
         import mlflow
-        import torch
         from peft import PeftModel
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
@@ -79,42 +78,28 @@ class PredictionPipeline:
                 model_uri, dst_path=str(MODELS_DIR / "gbert_mlflow")
             )
 
-        self.model = AutoModelForSequenceClassification.from_pretrained(model_path)
+        base = AutoModelForSequenceClassification.from_pretrained(BERT_MODEL)
+        self.model = PeftModel.from_pretrained(base, model_path)
         self.tokenizer = AutoTokenizer.from_pretrained(
-            model_path if Path(model_path, "tokenizer.json").exists() else BERT_MODEL
+            model_path if (Path(model_path) / "tokenizer.json").exists() else BERT_MODEL
         )
-
-        if hasattr(self.model, "peft_config"):
-            self.model = PeftModel.from_pretrained(self.model, model_path)
 
         device = get_device()
         self.model.to(device)
         self.model.eval()
         logger.info(f"Loaded gbert model on {device} from {model_path}")
 
-    def predict(self, text: str) -> dict:
+    def predict(self, text: str, threshold: float | None = None) -> dict:
+        threshold = threshold if threshold is not None else self.threshold
         if self.model_type == "gbert":
-            return self._predict_gbert(text)
-        return self._predict_sklearn(text)
+            return self._predict_gbert(text, threshold)
+        return self._predict_sklearn(text, threshold)
 
-    def _predict_sklearn(self, text: str) -> dict:
+    def _predict_sklearn(self, text: str, threshold: float | None = None) -> dict:
         y_prob = self.model.predict_proba([text])[0, 1]
+        return self._format_prediction(y_prob, threshold or self.threshold)
 
-        probs = {}
-        for t in CLASSIFIER_THRESHOLDS:
-            probs[f"ai_prob_at_{t}"] = float(y_prob)
-            probs[f"label_at_{t}"] = "AI" if y_prob >= t else "Human"
-
-        return {
-            "label": "AI" if y_prob >= self.threshold else "Human",
-            "confidence": float(y_prob) if y_prob >= self.threshold else float(1 - y_prob),
-            "ai_probability": float(y_prob),
-            "human_probability": float(1 - y_prob),
-            "threshold_used": self.threshold,
-            **probs,
-        }
-
-    def _predict_gbert(self, text: str) -> dict:
+    def _predict_gbert(self, text: str, threshold: float | None = None) -> dict:
         import torch
 
         device = next(self.model.parameters()).device
@@ -133,17 +118,20 @@ class PredictionPipeline:
             probabilities = torch.softmax(logits, dim=-1)
             y_prob = probabilities[0, 1].item()
 
+        return self._format_prediction(y_prob, threshold or self.threshold)
+
+    def _format_prediction(self, y_prob: float, threshold: float) -> dict:
         probs = {}
         for t in CLASSIFIER_THRESHOLDS:
             probs[f"ai_prob_at_{t}"] = float(y_prob)
             probs[f"label_at_{t}"] = "AI" if y_prob >= t else "Human"
 
         return {
-            "label": "AI" if y_prob >= self.threshold else "Human",
-            "confidence": float(y_prob) if y_prob >= self.threshold else float(1 - y_prob),
+            "label": "AI" if y_prob >= threshold else "Human",
+            "confidence": float(y_prob) if y_prob >= threshold else float(1 - y_prob),
             "ai_probability": float(y_prob),
             "human_probability": float(1 - y_prob),
-            "threshold_used": self.threshold,
+            "threshold_used": threshold,
             **probs,
         }
 

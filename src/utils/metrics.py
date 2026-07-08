@@ -20,7 +20,7 @@ def binary_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:
 def threshold_metrics(y_prob: np.ndarray, y_true: np.ndarray, prefix: str = "") -> dict[str, float]:
     metrics: dict[str, float] = {}
     if len(set(y_true)) > 1:
-        metrics["auroc"] = float(roc_auc_score(y_true, y_prob))
+        metrics[f"{prefix}auroc"] = float(roc_auc_score(y_true, y_prob))
     for threshold in CLASSIFIER_THRESHOLDS:
         y_pred = (y_prob >= threshold).astype(int)
         bm = binary_metrics(y_true, y_pred)
@@ -39,13 +39,13 @@ def calibrate_threshold(y_prob_cal: np.ndarray, y_true_cal: np.ndarray, max_fpr:
 
 def calibrated_metrics(y_prob_test: np.ndarray, y_test: np.ndarray,
                        y_prob_cal: np.ndarray, y_cal: np.ndarray,
-                       max_fpr: float = 0.01, prefix: str = "test") -> dict[str, float]:
+                       max_fpr: float = 0.01, prefix: str = "test_") -> dict[str, float]:
     cal_thresh = calibrate_threshold(y_prob_cal, y_cal, max_fpr)
     y_pred_cal = (y_prob_test >= cal_thresh).astype(int)
     bm = binary_metrics(y_test, y_pred_cal)
     return {
-        f"{prefix}_calibrated_threshold": cal_thresh,
-        f"{prefix}_calibrated_precision": bm["precision"],
-        f"{prefix}_calibrated_recall": bm["recall"],
-        f"{prefix}_calibrated_fpr": bm["fpr"],
+        f"{prefix}calibrated_threshold": cal_thresh,
+        f"{prefix}calibrated_precision": bm["precision"],
+        f"{prefix}calibrated_recall": bm["recall"],
+        f"{prefix}calibrated_fpr": bm["fpr"],
     }

@@ -13,14 +13,20 @@ app = FastAPI(title="German AI-Text Detector API")
 _pipelines: dict[str, PredictionPipeline] | None = None
 
 
+VALID_MODELS = {"lr", "rf", "gbert"}
+
+
 def _get_pipeline(model_type: str) -> PredictionPipeline:
     global _pipelines
+    if model_type not in VALID_MODELS:
+        raise HTTPException(status_code=400, detail=f"Invalid model: {model_type}. Choose from {sorted(VALID_MODELS)}")
     if _pipelines is None:
-        _pipelines = {
-            "lr": PredictionPipeline(model_type="lr", threshold=DEFAULT_THRESHOLD),
-            "rf": PredictionPipeline(model_type="rf", threshold=DEFAULT_THRESHOLD),
-            "gbert": PredictionPipeline(model_type="gbert", threshold=DEFAULT_THRESHOLD),
-        }
+        _pipelines = {}
+    if model_type not in _pipelines:
+        try:
+            _pipelines[model_type] = PredictionPipeline(model_type=model_type, threshold=DEFAULT_THRESHOLD)
+        except Exception as e:
+            raise HTTPException(status_code=503, detail=f"Failed to load model {model_type}: {e}")
     return _pipelines[model_type]
 
 
@@ -72,7 +78,8 @@ def predict(req: PredictRequest):
         raise HTTPException(status_code=400, detail="Text cannot be empty")
 
     pipeline = _get_pipeline(req.model)
-    result = pipeline.predict(req.text)
+    threshold = req.threshold if req.threshold is not None else pipeline.threshold
+    result = pipeline.predict(req.text, threshold=threshold)
     logger.info(f"Predict result: {result['label']} (confidence={result['confidence']:.4f})")
 
     return PredictResponse(

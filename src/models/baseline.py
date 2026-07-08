@@ -8,9 +8,9 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 
-from src.config import CLASSIFIER_THRESHOLDS, RANDOM_SEED
+from src.config import RANDOM_SEED
 from src.models.features import build_tfidf_vectorizer
-from src.utils.metrics import binary_metrics, threshold_metrics, calibrate_threshold
+from src.utils.metrics import threshold_metrics
 
 logger = logging.getLogger(__name__)
 
@@ -190,7 +190,6 @@ def train_baseline_pipeline(texts_train: list[str], labels_train: list[int],
             lr_clf, lr_run_id = train_logistic_regression_from_features(
                 X_train, labels_train, X_val, labels_val
             )
-            from sklearn.pipeline import Pipeline
             lr_pipeline = Pipeline([("tfidf", tfidf), ("clf", lr_clf)])
             results["lr"] = (lr_pipeline, lr_run_id)
         else:
@@ -205,7 +204,6 @@ def train_baseline_pipeline(texts_train: list[str], labels_train: list[int],
             rf_clf, rf_run_id = train_random_forest_from_features(
                 X_train, labels_train, X_val, labels_val
             )
-            from sklearn.pipeline import Pipeline
             rf_pipeline = Pipeline([("tfidf", tfidf), ("clf", rf_clf)])
             results["rf"] = (rf_pipeline, rf_run_id)
         else:

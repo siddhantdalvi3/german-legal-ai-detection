@@ -1,20 +1,7 @@
 import argparse
 
+from src.config import AVAILABLE_TRANSFORMER_MODELS
 from src.utils.mining import logger
-
-
-LEVELS = {
-    "--mine": "Mining: Downloading human text sources...",
-    "--generate": "Generation: Creating AI text corpus...",
-    "--preprocess": "Preprocessing: Building dataset...",
-    "--train": "Training: Training models...",
-    "--evaluate": "Evaluation: Evaluating models...",
-    "--cross-validate": "Cross-validation: Leave-one-out by model family...",
-    "--predict": "Inference: Making predictions...",
-    "--serve": "Serving: Starting API server...",
-    "--setup": "Setup: Checking environment...",
-    "--all": "Full Pipeline: Running all stages...",
-}
 
 
 def dispatch():
@@ -100,6 +87,7 @@ def dispatch():
         "--sources", action="store_true", help="Show detailed data source report"
     )
     parser.add_argument("--preprocess", action="store_true", help="Build dataset")
+    parser.add_argument("--force-rebuild", action="store_true", help="Force rebuild dataset from scratch (skip sentence cache)")
     parser.add_argument(
         "--train",
         action="store_true",
@@ -114,15 +102,21 @@ def dispatch():
         "--rf", action="store_true", help="Train Random Forest (only with --train)"
     )
     parser.add_argument(
-        "--gbert", action="store_true", help="Train GBERT-LoRA (only with --train)"
+        "--gbert", action="store_true", help="Train transformer model (only with --train)"
     )
     parser.add_argument(
         "--resume", action="store_true",
-        help="Resume GBERT training from latest checkpoint (only with --train --gbert)"
+        help="Resume transformer training from latest checkpoint (only with --train)"
     )
     parser.add_argument(
         "--subsample", type=int, default=None,
-        help="Subsample N training sentences for GBERT (only with --train --gbert)"
+        help="Subsample N training sentences for transformer (only with --train)"
+    )
+    parser.add_argument(
+        "--model-name", type=str, default=None,
+        choices=list(AVAILABLE_TRANSFORMER_MODELS.keys()),
+        help="Transformer model to train (default: gbert). Choices: " +
+        ", ".join(f"{k} ({v})" for k, v in AVAILABLE_TRANSFORMER_MODELS.items())
     )
     parser.add_argument(
         "--one-class",
@@ -171,6 +165,7 @@ def dispatch():
             use_legal_commons=args.legal_commons,
             use_dip=args.dip,
             use_gesp=args.gesp,
+            gesp_all=args.gesp_all,
         )
     if args.generate:
         generate_ai(args.models, args.temps, args.device, args.count)
@@ -182,15 +177,20 @@ def dispatch():
             use_legal_commons=args.legal_commons,
             use_dip=args.dip,
             use_gesp=args.gesp,
+            force_rebuild=args.force_rebuild,
         )
     if args.train:
         models = [m for m in ["lr", "rf", "gbert"] if getattr(args, m)]
+        if not models and args.model_name:
+            models = ["gbert"]
         train(one_class=args.one_class, models=models or None,
-              resume=args.resume, subsample=args.subsample)
+              resume=args.resume, subsample=args.subsample,
+              model_name=args.model_name)
     if args.evaluate:
         evaluate(one_class=args.one_class)
     if args.cross_validate:
-        cross_validate()
+        cv_models = [m for m in ["lr", "rf"] if getattr(args, m)]
+        cross_validate(models=cv_models or None)
     if args.serve:
         serve()
 
@@ -204,6 +204,7 @@ def dispatch():
             use_legal_commons=args.legal_commons,
             use_dip=args.dip,
             use_gesp=args.gesp,
+            gesp_all=args.gesp_all,
         )
         generate_ai(args.models, args.temps, args.device, args.count)
         preprocess(
@@ -213,8 +214,14 @@ def dispatch():
             use_legal_commons=args.legal_commons,
             use_dip=args.dip,
             use_gesp=args.gesp,
+            force_rebuild=args.force_rebuild,
         )
-        train(one_class=args.one_class)
+        models = [m for m in ["lr", "rf", "gbert"] if getattr(args, m)]
+        if not models and args.model_name:
+            models = ["gbert"]
+        train(one_class=args.one_class, models=models or None,
+              resume=args.resume, subsample=args.subsample,
+              model_name=args.model_name)
         evaluate(one_class=args.one_class)
 
     has_input = args.text or args.file
@@ -245,6 +252,8 @@ def dispatch():
             args.one_class,
             args.resume,
             args.subsample,
+            args.force_rebuild,
+            args.gesp_all,
         ]
     ):
         parser.print_help()

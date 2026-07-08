@@ -18,7 +18,8 @@ def get_nlp():
             logger.info(f"Loaded spaCy model: {SPACY_MODEL}")
         except OSError:
             logger.warning(f"Model {SPACY_MODEL} not found, downloading...")
-            import subprocess, sys
+            import subprocess
+            import sys
             subprocess.run(
                 [sys.executable, "-m", "spacy", "download", SPACY_MODEL],
                 check=True, capture_output=True,
