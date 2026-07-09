@@ -161,6 +161,39 @@ def cross_validate(models: list[str] | None = None):
 
 
 @stage
+def ensemble():
+    from src.config import PROCESSED_DIR, RANDOM_SEED
+    from src.models.ensemble import evaluate_lr_gbert_ensemble
+    from src.train.evaluate import load_jsonl
+
+    import random
+
+    train_path = PROCESSED_DIR / "train.jsonl"
+    test_path = PROCESSED_DIR / "test.jsonl"
+    if not train_path.exists() or not test_path.exists():
+        logger.error("Run --preprocess first")
+        return
+
+    texts_train, labels_train = load_jsonl(train_path)
+    texts_test, labels_test = load_jsonl(test_path)
+
+    combined = list(zip(texts_train, labels_train))
+    random.seed(RANDOM_SEED)
+    random.shuffle(combined)
+    texts_train, labels_train = zip(*combined) if combined else ([], [])
+
+    split = int(len(texts_train) * 0.9)
+    texts_val, labels_val = texts_train[split:], labels_train[split:]
+    texts_train_part, labels_train_part = texts_train[:split], labels_train[:split]
+
+    evaluate_lr_gbert_ensemble(
+        texts_train_part, labels_train_part,
+        texts_val, labels_val,
+        texts_test, labels_test,
+    )
+
+
+@stage
 def evaluate(one_class: bool = False):
     from src.config import PROCESSED_DIR
 

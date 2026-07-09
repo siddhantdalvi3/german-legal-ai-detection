@@ -125,6 +125,11 @@ def dispatch():
     )
     parser.add_argument("--evaluate", action="store_true", help="Evaluate all models")
     parser.add_argument(
+        "--ensemble",
+        action="store_true",
+        help="Evaluate LR+GBERT ensemble (gating: LR gatekeeper, GBERT for uncertain)",
+    )
+    parser.add_argument(
         "--cross-validate",
         action="store_true",
         help="Leave-one-out cross-validation by model family",
@@ -188,6 +193,9 @@ def dispatch():
               model_name=args.model_name)
     if args.evaluate:
         evaluate(one_class=args.one_class)
+    if args.ensemble:
+        from src.main import ensemble as _ensemble
+        _ensemble()
     if args.cross_validate:
         cv_models = [m for m in ["lr", "rf"] if getattr(args, m)]
         cross_validate(models=cv_models or None)
@@ -236,6 +244,7 @@ def dispatch():
             args.preprocess,
             args.train,
             args.evaluate,
+            args.ensemble,
             args.cross_validate,
             args.serve,
             args.all,
@@ -248,7 +257,6 @@ def dispatch():
             args.fobbe is not None,
             args.legal_commons,
             args.dip,
-            args.gesp,
             args.one_class,
             args.resume,
             args.subsample,
