@@ -39,16 +39,18 @@ def load_lr_pipeline():
 
 
 def load_gbert():
+    import os as _os
     from peft import PeftModel
     from transformers import BertConfig, BertForSequenceClassification, AutoTokenizer
 
     key = "gbert"
     model_dir = MODELS_DIR / f"{key}_lora"
-    logger.info(f"Loading GBERT from {model_dir} on cpu...")
+    real_path = _os.path.realpath(str(model_dir))
+    logger.info(f"Loading GBERT from {real_path} on cpu...")
     config = BertConfig.from_pretrained(BERT_MODEL, num_labels=2)
     base = BertForSequenceClassification.from_pretrained(BERT_MODEL, config=config)
-    model = PeftModel.from_pretrained(base, str(model_dir.resolve()))
-    tokenizer = AutoTokenizer.from_pretrained(str(model_dir))
+    model = PeftModel.from_pretrained(base, real_path)
+    tokenizer = AutoTokenizer.from_pretrained(real_path)
     device = "cpu"  # force CPU — MPS is broken for this model
     model.to(device)
     model.eval()
