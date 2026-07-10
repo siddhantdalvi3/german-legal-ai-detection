@@ -47,7 +47,7 @@ def load_gbert():
     logger.info(f"Loading GBERT from {model_dir} on cpu...")
     config = BertConfig.from_pretrained(BERT_MODEL, num_labels=2)
     base = BertForSequenceClassification.from_pretrained(BERT_MODEL, config=config)
-    model = PeftModel.from_pretrained(base, str(model_dir))
+    model = PeftModel.from_pretrained(base, str(model_dir.resolve()))
     tokenizer = AutoTokenizer.from_pretrained(str(model_dir))
     device = "cpu"  # force CPU — MPS is broken for this model
     model.to(device)
