@@ -5,7 +5,15 @@ import os
 import time
 
 import numpy as np
+import torch
 from sklearn.metrics import roc_auc_score
+
+# Compatibility shim: torch 2.6+ removed LongTensor/FloatTensor aliases,
+# but transformers still uses them in type annotations.
+if not hasattr(torch, "LongTensor"):
+    torch.LongTensor = torch.Tensor
+if not hasattr(torch, "FloatTensor"):
+    torch.FloatTensor = torch.Tensor
 
 from src.config import PROCESSED_DIR, MODELS_DIR, BERT_MODEL, BERT_MAX_LENGTH
 from src.utils.mining import setup_logging
