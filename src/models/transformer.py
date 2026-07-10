@@ -18,6 +18,7 @@ from transformers import (
 )
 
 from src.config import (
+    AVAILABLE_TRANSFORMER_MODELS,
     BERT_MAX_LENGTH,
     CHECKPOINT_DIR,
     LOGS_DIR,
@@ -30,7 +31,14 @@ from src.utils.metrics import threshold_metrics
 
 logger = logging.getLogger(__name__)
 
+HF_NAME_TO_KEY = {v: k for k, v in AVAILABLE_TRANSFORMER_MODELS.items()}
+
 OUTPUT_DIR = str(CHECKPOINT_DIR / "gbert_lora")
+
+
+def _model_save_dir(model_name: str) -> str:
+    key = HF_NAME_TO_KEY.get(model_name, model_name.split("/")[-1])
+    return str(MODELS_DIR / f"{key}_lora")
 
 
 def _get_device() -> str:
@@ -257,7 +265,10 @@ def train_transformer(
         mlflow.log_metrics({f"val_{k}": v for k, v in eval_metrics.items()})
 
         logger.info(f"{short_name} training complete, saving model...")
-        model_path = str(MODELS_DIR / f"{short_name}_lora_best")
+        model_path = _model_save_dir(model_name)
+        if Path(model_path).exists():
+            import shutil
+            shutil.rmtree(model_path)
         trainer.save_model(model_path)
         tokenizer.save_pretrained(model_path)
         mlflow.log_artifacts(model_path, artifact_path=f"{short_name}_lora_model")

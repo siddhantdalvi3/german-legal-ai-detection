@@ -296,9 +296,11 @@ def _evaluate_binary(train_path, test_path):
 
 def _evaluate_transformer(test_path):
     from src.config import MODELS_DIR, BERT_MODEL, get_device
+    from src.models.transformer import HF_NAME_TO_KEY
     from src.train.evaluate import evaluate_transformer, load_jsonl
 
-    model_dir = MODELS_DIR / "gbert_lora_best"
+    key = HF_NAME_TO_KEY.get(BERT_MODEL, "gbert")
+    model_dir = MODELS_DIR / f"{key}_lora"
     if not model_dir.exists():
         logger.info("No gbert model found, skipping transformer evaluation")
         return

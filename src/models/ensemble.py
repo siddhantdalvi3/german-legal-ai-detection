@@ -4,8 +4,10 @@ import mlflow
 import numpy as np
 from sklearn.pipeline import Pipeline
 
-from src.config import MODELS_DIR, BERT_MODEL
+from src.config import MODELS_DIR, BERT_MODEL, AVAILABLE_TRANSFORMER_MODELS
 from src.utils.metrics import binary_metrics, threshold_metrics
+
+HF_NAME_TO_KEY = {v: k for k, v in AVAILABLE_TRANSFORMER_MODELS.items()}
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +21,8 @@ def _load_gbert():
 
     from src.config import get_device
 
-    model_dir = MODELS_DIR / "gbert_lora_best"
+    key = HF_NAME_TO_KEY.get(BERT_MODEL, "gbert")
+    model_dir = MODELS_DIR / f"{key}_lora"
     if not model_dir.exists():
         raise FileNotFoundError(f"No saved GBERT model at {model_dir}")
     base = AutoModelForSequenceClassification.from_pretrained(BERT_MODEL)

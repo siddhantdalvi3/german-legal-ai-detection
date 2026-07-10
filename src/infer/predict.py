@@ -57,7 +57,7 @@ class PredictionPipeline:
         from peft import PeftModel
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-        default_path = MODELS_DIR / "gbert_lora_best"
+        default_path = MODELS_DIR / f"{self.model_type}_lora"
         if default_path.exists():
             model_path = str(default_path)
         else:
