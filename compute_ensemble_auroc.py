@@ -59,7 +59,7 @@ def load_gbert():
     base = BertForSequenceClassification.from_pretrained(BERT_MODEL, config=config)
     model = PeftModel.from_pretrained(base, real_path)
     tokenizer = AutoTokenizer.from_pretrained(real_path)
-    device = "cpu"  # force CPU — MPS is broken for this model
+    device = "cuda" if torch.cuda.is_available() else "cpu"
     model.to(device)
     model.eval()
     return model, tokenizer
