@@ -307,9 +307,10 @@ def _evaluate_transformer(test_path):
 
     logger.info("Loading gbert model for evaluation...")
     from peft import PeftModel
-    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    from transformers import BertConfig, BertForSequenceClassification, AutoTokenizer
 
-    base = AutoModelForSequenceClassification.from_pretrained(BERT_MODEL)
+    config = BertConfig.from_pretrained(BERT_MODEL, num_labels=2)
+    base = BertForSequenceClassification.from_pretrained(BERT_MODEL, config=config)
     model = PeftModel.from_pretrained(base, str(model_dir))
     tokenizer = AutoTokenizer.from_pretrained(str(model_dir))
     device = get_device()

@@ -1,0 +1,68 @@
+[32m12:24:27 [INFO] src.utils.env: ============================================================[0m
+[32m12:24:27 [INFO] src.utils.env: STAGE: Train[0m
+[32m12:24:27 [INFO] src.utils.env: ============================================================[0m
+[32m12:25:33 [INFO] src.train.train: Loading training data...[0m
+Loading train.jsonl:   0%|          | 0.00/680M [00:00<?, ?B/s]Loading train.jsonl:   1%|          | 7.22M/680M [00:00<00:09, 72.2MB/s]Loading train.jsonl:   2%|▏         | 15.3M/680M [00:00<00:08, 77.5MB/s]Loading train.jsonl:   3%|▎         | 23.1M/680M [00:00<00:08, 77.8MB/s]Loading train.jsonl:   5%|▍         | 30.9M/680M [00:00<00:08, 75.9MB/s]Loading train.jsonl:   6%|▌         | 38.5M/680M [00:00<00:10, 62.8MB/s]Loading train.jsonl:   7%|▋         | 46.3M/680M [00:00<00:09, 67.0MB/s]Loading train.jsonl:   8%|▊         | 54.3M/680M [00:00<00:08, 71.1MB/s]Loading train.jsonl:   9%|▉         | 62.2M/680M [00:00<00:08, 73.3MB/s]Loading train.jsonl:  10%|█         | 69.7M/680M [00:00<00:08, 70.9MB/s]Loading train.jsonl:  11%|█▏        | 76.9M/680M [00:01<00:09, 63.6MB/s]Loading train.jsonl:  12%|█▏        | 83.5M/680M [00:01<00:10, 58.9MB/s]Loading train.jsonl:  13%|█▎        | 89.5M/680M [00:01<00:10, 55.6MB/s]Loading train.jsonl:  14%|█▍        | 95.2M/680M [00:01<00:10, 54.4MB/s]Loading train.jsonl:  15%|█▍        | 101M/680M [00:01<00:10, 56.3MB/s] Loading train.jsonl:  16%|█▌        | 108M/680M [00:01<00:09, 58.4MB/s]Loading train.jsonl:  17%|█▋        | 114M/680M [00:01<00:09, 58.6MB/s]Loading train.jsonl:  18%|█▊        | 120M/680M [00:01<00:09, 58.8MB/s]Loading train.jsonl:  18%|█▊        | 126M/680M [00:02<00:10, 54.4MB/s]Loading train.jsonl:  19%|█▉        | 131M/680M [00:02<00:10, 53.3MB/s]Loading train.jsonl:  20%|██        | 137M/680M [00:02<00:10, 50.6MB/s]Loading train.jsonl:  21%|██        | 143M/680M [00:02<00:09, 55.7MB/s]Loading train.jsonl:  22%|██▏       | 150M/680M [00:02<00:09, 58.0MB/s]Loading train.jsonl:  23%|██▎       | 157M/680M [00:02<00:08, 60.9MB/s]Loading train.jsonl:  24%|██▍       | 163M/680M [00:02<00:08, 59.1MB/s]Loading train.jsonl:  25%|██▍       | 170M/680M [00:02<00:08, 59.2MB/s]Loading train.jsonl:  26%|██▌       | 177M/680M [00:02<00:07, 63.1MB/s]Loading train.jsonl:  27%|██▋       | 184M/680M [00:02<00:07, 65.9MB/s]Loading train.jsonl:  28%|██▊       | 191M/680M [00:03<00:07, 67.0MB/s]Loading train.jsonl:  29%|██▉       | 199M/680M [00:03<00:06, 68.9MB/s]Loading train.jsonl:  30%|███       | 205M/680M [00:03<00:06, 68.9MB/s]Loading train.jsonl:  31%|███▏      | 213M/680M [00:03<00:06, 69.9MB/s]Loading train.jsonl:  32%|███▏      | 220M/680M [00:03<00:06, 70.6MB/s]Loading train.jsonl:  33%|███▎      | 227M/680M [00:03<00:06, 70.0MB/s]Loading train.jsonl:  34%|███▍      | 234M/680M [00:03<00:06, 70.5MB/s]Loading train.jsonl:  35%|███▌      | 241M/680M [00:03<00:06, 68.3MB/s]Loading train.jsonl:  37%|███▋      | 249M/680M [00:03<00:06, 69.8MB/s]Loading train.jsonl:  38%|███▊      | 256M/680M [00:03<00:06, 70.4MB/s]Loading train.jsonl:  39%|███▊      | 263M/680M [00:04<00:05, 70.9MB/s]Loading train.jsonl:  40%|███▉      | 270M/680M [00:04<00:05, 70.5MB/s]Loading train.jsonl:  41%|████      | 277M/680M [00:04<00:05, 70.3MB/s]Loading train.jsonl:  42%|████▏     | 284M/680M [00:04<00:05, 66.8MB/s]Loading train.jsonl:  43%|████▎     | 291M/680M [00:04<00:05, 67.3MB/s]Loading train.jsonl:  44%|████▍     | 298M/680M [00:04<00:05, 68.3MB/s]Loading train.jsonl:  45%|████▍     | 305M/680M [00:04<00:05, 69.0MB/s]Loading train.jsonl:  46%|████▌     | 312M/680M [00:04<00:05, 69.6MB/s]Loading train.jsonl:  47%|████▋     | 319M/680M [00:04<00:05, 69.6MB/s]Loading train.jsonl:  48%|████▊     | 326M/680M [00:05<00:05, 66.5MB/s]Loading train.jsonl:  49%|████▉     | 333M/680M [00:05<00:05, 65.9MB/s]Loading train.jsonl:  50%|█████     | 340M/680M [00:05<00:05, 66.6MB/s]Loading train.jsonl:  51%|█████     | 347M/680M [00:05<00:04, 68.4MB/s]Loading train.jsonl:  52%|█████▏    | 354M/680M [00:05<00:04, 69.2MB/s]Loading train.jsonl:  53%|█████▎    | 361M/680M [00:05<00:04, 68.8MB/s]Loading train.jsonl:  54%|█████▍    | 368M/680M [00:05<00:04, 67.1MB/s]Loading train.jsonl:  55%|█████▌    | 375M/680M [00:05<00:04, 64.9MB/s]Loading train.jsonl:  56%|█████▋    | 383M/680M [00:05<00:04, 68.1MB/s]Loading train.jsonl:  57%|█████▋    | 390M/680M [00:05<00:04, 68.4MB/s]Loading train.jsonl:  58%|█████▊    | 396M/680M [00:06<00:04, 66.8MB/s]Loading train.jsonl:  59%|█████▉    | 404M/680M [00:06<00:03, 69.1MB/s]Loading train.jsonl:  61%|██████    | 412M/680M [00:06<00:03, 70.2MB/s]Loading train.jsonl:  62%|██████▏   | 420M/680M [00:06<00:03, 74.1MB/s]Loading train.jsonl:  63%|██████▎   | 429M/680M [00:06<00:03, 77.4MB/s]Loading train.jsonl:  64%|██████▍   | 437M/680M [00:06<00:03, 80.0MB/s]Loading train.jsonl:  66%|██████▌   | 446M/680M [00:06<00:02, 81.5MB/s]Loading train.jsonl:  67%|██████▋   | 454M/680M [00:06<00:02, 81.5MB/s]Loading train.jsonl:  68%|██████▊   | 462M/680M [00:06<00:02, 81.4MB/s]Loading train.jsonl:  69%|██████▉   | 470M/680M [00:06<00:02, 80.5MB/s]Loading train.jsonl:  70%|███████   | 478M/680M [00:07<00:02, 80.5MB/s]Loading train.jsonl:  72%|███████▏  | 486M/680M [00:07<00:02, 78.5MB/s]Loading train.jsonl:  73%|███████▎  | 495M/680M [00:07<00:02, 81.1MB/s]Loading train.jsonl:  74%|███████▍  | 503M/680M [00:07<00:02, 80.2MB/s]Loading train.jsonl:  75%|███████▌  | 511M/680M [00:07<00:02, 79.5MB/s]Loading train.jsonl:  76%|███████▋  | 519M/680M [00:07<00:02, 77.4MB/s]Loading train.jsonl:  78%|███████▊  | 528M/680M [00:07<00:01, 79.4MB/s]Loading train.jsonl:  79%|███████▉  | 536M/680M [00:07<00:01, 76.1MB/s]Loading train.jsonl:  80%|███████▉  | 543M/680M [00:07<00:01, 73.2MB/s]Loading train.jsonl:  81%|████████  | 551M/680M [00:08<00:01, 72.2MB/s]Loading train.jsonl:  82%|████████▏ | 559M/680M [00:08<00:01, 74.8MB/s]Loading train.jsonl:  83%|████████▎ | 567M/680M [00:08<00:01, 77.1MB/s]Loading train.jsonl:  85%|████████▍ | 575M/680M [00:08<00:01, 77.8MB/s]Loading train.jsonl:  86%|████████▌ | 583M/680M [00:08<00:01, 78.5MB/s]Loading train.jsonl:  87%|████████▋ | 591M/680M [00:08<00:01, 74.1MB/s]Loading train.jsonl:  88%|████████▊ | 600M/680M [00:08<00:01, 79.0MB/s]Loading train.jsonl:  90%|████████▉ | 609M/680M [00:08<00:00, 81.6MB/s]Loading train.jsonl:  91%|█████████ | 617M/680M [00:08<00:00, 81.6MB/s]Loading train.jsonl:  92%|█████████▏| 625M/680M [00:08<00:00, 79.2MB/s]Loading train.jsonl:  93%|█████████▎| 633M/680M [00:09<00:00, 78.5MB/s]Loading train.jsonl:  94%|█████████▍| 641M/680M [00:09<00:00, 77.3MB/s]Loading train.jsonl:  96%|█████████▌| 649M/680M [00:09<00:00, 78.7MB/s]Loading train.jsonl:  97%|█████████▋| 658M/680M [00:09<00:00, 81.3MB/s]Loading train.jsonl:  98%|█████████▊| 666M/680M [00:09<00:00, 79.5MB/s]Loading train.jsonl:  99%|█████████▉| 674M/680M [00:09<00:00, 73.0MB/s]Loading train.jsonl: 100%|██████████| 680M/680M [00:09<00:00, 70.2MB/s]
+[32m12:25:43 [INFO] src.train.train: Train: 2010353 sentences, Val: 223373 sentences[0m
+[32m12:25:43 [INFO] src.train.train: ==================================================[0m
+[32m12:25:43 [INFO] src.train.train: Training baseline models...[0m
+[32m12:25:43 [INFO] src.train.train: ==================================================[0m
+[32m12:25:43 [INFO] src.models.baseline: Training Logistic Regression pipeline...[0m
+[32m12:25:47 [INFO] src.models.baseline: [12:25:47] Building TF-IDF vectorizer on 2010353 texts...[0m
+[32m12:44:41 [INFO] src.models.baseline: [12:44:41] TF-IDF done (50000 features, 1134s)[0m
+[32m12:44:41 [INFO] src.models.baseline: [12:44:41] Training Logistic Regression (lbfgs, balanced)...[0m
+[32m12:45:46 [INFO] src.models.baseline: [12:45:46] LR training done (65s)[0m
+[32m12:45:46 [INFO] src.models.baseline: [12:45:46] Computing validation metrics...[0m
+2026/07/09 12:48:15 WARNING mlflow.models.model: `artifact_path` is deprecated. Please use `name` instead.
+2026/07/09 12:48:15 INFO mlflow.utils.uv_utils: Detected uv project: found uv.lock and pyproject.toml in /workspace/project
+2026/07/09 12:48:16 WARNING mlflow.sklearn: Saving scikit-learn models in the pickle or cloudpickle format requires exercising caution because these formats rely on Python's object serialization mechanism, which can execute arbitrary code during deserialization. The recommended safe alternative is the 'skops' format. For more information, see: https://scikit-learn.org/stable/model_persistence.html
+2026/07/09 12:48:23 WARNING mlflow.utils.environment: Failed to resolve installed pip version. ``pip`` will be added to conda.yaml environment spec without a version specifier.
+[32m12:48:23 [INFO] src.models.baseline: [12:48:23] LR training complete[0m
+[32m12:48:23 [INFO] src.models.baseline: Baseline training complete[0m
+[32m12:48:23 [INFO] src.train.train: Baseline LR run:   3f3701a2cba34fcca66abdb51b203801[0m
+[32m12:48:23 [INFO] src.train.train: Evaluating on test set...[0m
+Loading test.jsonl:   0%|          | 0.00/75.5M [00:00<?, ?B/s]Loading test.jsonl:   9%|▊         | 6.59M/75.5M [00:00<00:01, 65.9MB/s]Loading test.jsonl:  18%|█▊        | 13.8M/75.5M [00:00<00:00, 69.8MB/s]Loading test.jsonl:  28%|██▊       | 21.1M/75.5M [00:00<00:00, 70.8MB/s]Loading test.jsonl:  38%|███▊      | 28.3M/75.5M [00:00<00:00, 71.6MB/s]Loading test.jsonl:  47%|████▋     | 35.5M/75.5M [00:00<00:00, 70.9MB/s]Loading test.jsonl:  57%|█████▋    | 42.7M/75.5M [00:00<00:00, 71.2MB/s]Loading test.jsonl:  66%|██████▌   | 49.8M/75.5M [00:00<00:00, 70.9MB/s]Loading test.jsonl:  76%|███████▌  | 57.2M/75.5M [00:00<00:00, 72.0MB/s]Loading test.jsonl:  86%|████████▋ | 65.1M/75.5M [00:00<00:00, 74.3MB/s]Loading test.jsonl:  96%|█████████▌| 72.6M/75.5M [00:01<00:00, 64.1MB/s]Loading test.jsonl: 100%|██████████| 75.5M/75.5M [00:01<00:00, 67.8MB/s]
+[32m12:48:25 [INFO] src.train.train: Test set loaded: 248080 sentences[0m
+[32m12:48:25 [INFO] src.train.train:   Evaluating LR on test set...[0m
+/workspace/project/.venv/lib/python3.13/site-packages/sklearn/metrics/_ranking.py:1294: UndefinedMetricWarning: No negative samples in y_true, false positive value should be meaningless
+  warnings.warn(
+[32m12:50:36 [INFO] src.train.evaluate: 
+Baseline baseline_lr — Test Results:[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_auroc: 0.9918[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_precision_at_0.5: 0.9634[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_recall_at_0.5: 0.9456[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_f1_at_0.5: 0.9544[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_specificity_at_0.5: 0.9646[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_fpr_at_0.5: 0.0354[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_accuracy_at_0.5: 0.9552[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_precision_at_0.7: 0.9790[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_recall_at_0.7: 0.9171[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_f1_at_0.7: 0.9470[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_specificity_at_0.7: 0.9807[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_fpr_at_0.7: 0.0193[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_accuracy_at_0.7: 0.9491[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_precision_at_0.8: 0.9861[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_recall_at_0.8: 0.8941[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_f1_at_0.8: 0.9378[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_specificity_at_0.8: 0.9876[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_fpr_at_0.8: 0.0124[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_accuracy_at_0.8: 0.9412[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_precision_at_0.9: 0.9921[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_recall_at_0.9: 0.8488[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_f1_at_0.9: 0.9149[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_specificity_at_0.9: 0.9934[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_fpr_at_0.9: 0.0066[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_accuracy_at_0.9: 0.9217[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_precision_at_0.95: 0.9956[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_recall_at_0.95: 0.7974[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_f1_at_0.95: 0.8855[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_specificity_at_0.95: 0.9965[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_fpr_at_0.95: 0.0035[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_accuracy_at_0.95: 0.8978[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_calibrated_threshold: 0.5000[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_calibrated_precision: 0.9634[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_calibrated_recall: 0.9456[0m
+[32m12:50:36 [INFO] src.train.evaluate:   test_calibrated_fpr: 0.0354[0m
+[32m12:50:37 [INFO] src.train.train: ==================================================[0m
+[32m12:50:37 [INFO] src.train.train: Training complete![0m
+[32m12:50:37 [INFO] src.train.train: ==================================================[0m

@@ -17,7 +17,7 @@ GBERT_THRESHOLDS = [0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95]
 
 def _load_gbert():
     from peft import PeftModel
-    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    from transformers import BertConfig, BertForSequenceClassification, AutoTokenizer
 
     from src.config import get_device
 
@@ -25,7 +25,8 @@ def _load_gbert():
     model_dir = MODELS_DIR / f"{key}_lora"
     if not model_dir.exists():
         raise FileNotFoundError(f"No saved GBERT model at {model_dir}")
-    base = AutoModelForSequenceClassification.from_pretrained(BERT_MODEL)
+    config = BertConfig.from_pretrained(BERT_MODEL, num_labels=2)
+    base = BertForSequenceClassification.from_pretrained(BERT_MODEL, config=config)
     model = PeftModel.from_pretrained(base, str(model_dir))
     tokenizer = AutoTokenizer.from_pretrained(str(model_dir))
     device = get_device()
