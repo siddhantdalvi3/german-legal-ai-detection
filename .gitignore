@@ -17,4 +17,6 @@ paper/
 plan.md
 docs/
 .junie/
+runpod/
+*.npy
 metrics.md
