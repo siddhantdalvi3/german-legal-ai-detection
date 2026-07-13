@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>German AI-Legal Text Detector</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0f172a; color: #e2e8f0; min-height: 100vh;
+  }
+  .header {
+    background: linear-gradient(135deg, #1e293b, #0f172a);
+    border-bottom: 1px solid #1e293b; padding: 2rem 2rem 1.5rem;
+    text-align: center;
+  }
+  .header h1 { font-size: 1.5rem; font-weight: 600; color: #f8fafc; }
+  .header p { color: #94a3b8; font-size: 0.875rem; margin-top: 0.25rem; }
+  .container { max-width: 800px; margin: 2rem auto; padding: 0 1.5rem; }
+  .card {
+    background: #1e293b; border: 1px solid #334155; border-radius: 12px;
+    padding: 1.5rem; margin-bottom: 1.5rem;
+  }
+  .card h2 { font-size: 1rem; font-weight: 500; color: #94a3b8; margin-bottom: 0.75rem; }
+  textarea {
+    width: 100%; min-height: 160px; padding: 1rem;
+    background: #0f172a; color: #e2e8f0; border: 1px solid #334155;
+    border-radius: 8px; font-size: 0.875rem; line-height: 1.6;
+    font-family: 'SF Mono', 'Fira Code', monospace; resize: vertical;
+  }
+  textarea:focus { outline: none; border-color: #6366f1; }
+  .controls {
+    display: flex; gap: 1rem; flex-wrap: wrap; align-items: flex-end;
+  }
+  .control-group { flex: 1; min-width: 140px; }
+  .control-group label {
+    display: block; font-size: 0.75rem; color: #64748b;
+    margin-bottom: 0.375rem; text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  select, input[type="range"] {
+    width: 100%; padding: 0.5rem;
+    background: #0f172a; color: #e2e8f0; border: 1px solid #334155;
+    border-radius: 6px; font-size: 0.875rem;
+  }
+  select:focus { outline: none; border-color: #6366f1; }
+  .threshold-value { text-align: center; font-size: 0.875rem; color: #6366f1; font-weight: 500; margin-top: 0.25rem; }
+  .examples {
+    display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem;
+  }
+  .example-btn {
+    padding: 0.375rem 0.75rem; font-size: 0.75rem;
+    background: #334155; color: #94a3b8; border: 1px solid #475569;
+    border-radius: 999px; cursor: pointer; transition: all 0.15s;
+  }
+  .example-btn:hover { background: #475569; color: #e2e8f0; }
+  .btn-detect {
+    width: 100%; padding: 0.75rem; margin-top: 1rem;
+    background: #6366f1; color: #fff; border: none; border-radius: 8px;
+    font-size: 1rem; font-weight: 500; cursor: pointer; transition: background 0.15s;
+  }
+  .btn-detect:hover { background: #4f46e5; }
+  .btn-detect:disabled { background: #475569; cursor: not-allowed; }
+  .result {
+    display: none; margin-top: 1.5rem; padding: 1.5rem;
+    border-radius: 8px; text-align: center;
+  }
+  .result.ai { display: block; background: #3b0764; border: 1px solid #7c3aed; }
+  .result.human { display: block; background: #064e3b; border: 1px solid #059669; }
+  .result.error { display: block; background: #450a0a; border: 1px solid #dc2626; }
+  .result .label { font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem; }
+  .result.ai .label { color: #c084fc; }
+  .result.human .label { color: #34d399; }
+  .result .detail { font-size: 0.875rem; color: #94a3b8; line-height: 1.6; }
+  .result .prob-bar {
+    margin-top: 1rem; height: 8px; background: #0f172a; border-radius: 999px; overflow: hidden;
+  }
+  .result .prob-fill { height: 100%; border-radius: 999px; transition: width 0.3s; }
+  .result.ai .prob-fill { background: #7c3aed; }
+  .result.human .prob-fill { background: #059669; }
+
+  .multi-results { margin-top: 1.5rem; }
+  .multi-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 0.5rem;
+    background: #0f172a; border: 1px solid #334155;
+  }
+  .multi-row .mname { font-weight: 500; font-size: 0.8rem; color: #94a3b8; min-width: 80px; }
+  .multi-row .mprob { font-size: 0.875rem; font-weight: 500; }
+  .multi-row .mlabel {
+    font-size: 0.75rem; padding: 0.15rem 0.5rem; border-radius: 999px;
+    font-weight: 600;
+  }
+  .multi-row .mlabel.ai { background: #3b0764; color: #c084fc; }
+  .multi-row .mlabel.human { background: #064e3b; color: #34d399; }
+  .multi-row .mbar {
+    flex: 1; height: 6px; background: #1e293b; border-radius: 999px;
+    margin: 0 0.75rem; overflow: hidden;
+  }
+  .multi-row .mbar-fill { height: 100%; border-radius: 999px; transition: width 0.3s; }
+
+  .loading { display: none; text-align: center; padding: 2rem; }
+  .loading.active { display: block; }
+  .spinner {
+    width: 32px; height: 32px; border: 3px solid #334155;
+    border-top-color: #6366f1; border-radius: 50%; animation: spin 0.8s linear infinite;
+    margin: 0 auto 0.5rem;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .examples-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 0.5rem;
+  }
+  .examples-header span { font-size: 0.75rem; color: #64748b; }
+  .footer {
+    text-align: center; padding: 2rem; color: #475569; font-size: 0.75rem;
+  }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>German AI-Legal Text Detector</h1>
+  <p>Detect AI-generated German legal text using character-level and transformer classifiers</p>
+</div>
+<div class="container">
+  <div class="card">
+    <h2>Input Text</h2>
+    <textarea id="text-input" placeholder="Paste German legal text here...&#10;&#10;Example:&#10;Die Berufung des Klägers gegen das Urteil des Verwaltungsgerichts wird zurückgewiesen. Der Kläger trägt die Kosten des Verfahrens."></textarea>
+    <div class="examples-header">
+      <span>Try an example:</span>
+    </div>
+    <div class="examples">
+      <button class="example-btn" onclick="loadExample('human_bgh')">Human (BGH)</button>
+      <button class="example-btn" onclick="loadExample('human_fobbe')">Human (patent)</button>
+      <button class="example-btn" onclick="loadExample('ai_gemma4')">AI (Gemma 4)</button>
+      <button class="example-btn" onclick="loadExample('ai_qwen7b')">AI (Qwen 2.5-7B)</button>
+      <button class="example-btn" onclick="loadExample('ai_mistral')">AI (Mistral)</button>
+      <button class="example-btn" onclick="loadExample('ai_gemma3')">AI (Gemma 3)</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="controls">
+      <div class="control-group">
+        <label>Model</label>
+        <select id="model-select">
+          <option value="lr">Logistic Regression</option>
+          <option value="gbert">GBERT (transformer)</option>
+          <option value="rf">Random Forest</option>
+          <option value="ensemble">Ensemble (LR+GBERT)</option>
+          <option value="all">All models (compare)</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label>Threshold</label>
+        <input type="range" id="threshold-slider" min="0.5" max="0.99" step="0.01" value="0.9">
+        <div class="threshold-value" id="threshold-display">0.90</div>
+      </div>
+    </div>
+    <button class="btn-detect" id="detect-btn" onclick="detect()">Detect</button>
+  </div>
+
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <span style="color:#94a3b8;font-size:0.875rem;">Analyzing text...</span>
+  </div>
+
+  <div class="result" id="result">
+    <div class="label" id="result-label"></div>
+    <div class="detail" id="result-detail"></div>
+    <div class="prob-bar"><div class="prob-fill" id="prob-fill"></div></div>
+    <div class="multi-results" id="multi-results"></div>
+  </div>
+</div>
+<div class="footer">
+  Siddhant · Parinaz · Murshid · Pranto
+</div>
+
+<script>
+const EXAMPLES = {
+  human_bgh: `Die Berufung des Klägers gegen das Urteil des Verwaltungsgerichts wird zurückgewiesen. Der Kläger trägt die Kosten des Verfahrens mit Ausnahme der außergerichtlichen Kosten des Beigeladenen, die dieser selbst trägt. Die Revision wird nicht zugelassen.`,
+  human_fobbe: `Dies überzeugt nicht, denn wie oben zur Neuheit bereits ausgeführt ist, bestehen zwischen dem aus der Druckschrift NK7 entnehmbaren Stand der Technik nicht nur dieser eine, sondern noch weitere Unterschiede gegenüber dem vom Streitpatent beanspruchten Gleitlager.`,
+  ai_gemma4: `Die vorliegende Entscheidung betrifft die Frage der Zulässigkeit einer Klage gegen einen Bescheid der zuständigen Behörde. Nach Auffassung des Gerichts ist die Klage bereits unzulässig, da dem Kläger die erforderliche Klagebefugnis fehlt. Der Bescheid vom 15. März 2024 in Gestalt des Widerspruchsbescheides vom 10. Mai 2024 ist rechtmäßig und verletzt den Kläger nicht in seinen Rechten.`,
+  ai_qwen7b: `Die Durchsuchung ist ein wichtiges Mittel der Beweisbeschaffung im Bürgerlichen Gesetzbuch. Sie kann durchgeführt werden, wenn eine gerichtliche Bescheinigung vorliegt oder Gefahr im Verzug ist. Die betroffene Person hat das Recht, die sichergestellten Sachen und Dokumente einzusehen und Kopien zu verlangen.`,
+  ai_mistral: `Im vorliegenden Fall ist streitig, ob der Beklagte verpflichtet ist, dem Kläger die beantragte Genehmigung zu erteilen. Gemäß § 5 Abs. 2 der einschlägigen Verordnung setzt die Erteilung der Genehmigung voraus, dass der Antragsteller die erforderliche Zuverlässigkeit besitzt.`,
+  ai_gemma3: `Die Klage ist zulässig, aber nicht begründet. Der angefochtene Verwaltungsakt ist rechtmäßig und verletzt den Kläger nicht in seinen Rechten. Die Behörde hat das ihr zustehende Ermessen erkannt und in einer dem Zweck der Ermächtigung entsprechenden Weise ausgeübt.`
+};
+
+function loadExample(key) {
+  document.getElementById('text-input').value = EXAMPLES[key];
+  document.getElementById('text-input').focus();
+}
+
+const MODEL_THRESHOLDS = {
+  lr: 0.9, rf: 0.9, gbert: 0.9, ensemble: 0.9, all: 0.9
+};
+
+document.getElementById('model-select').addEventListener('change', function() {
+  const th = MODEL_THRESHOLDS[this.value] || 0.9;
+  document.getElementById('threshold-slider').value = th;
+  document.getElementById('threshold-display').textContent = th.toFixed(2);
+});
+
+document.getElementById('threshold-slider').addEventListener('input', function() {
+  document.getElementById('threshold-display').textContent = this.value;
+});
+
+function renderMultiResults(individual, threshold) {
+  const container = document.getElementById('multi-results');
+  const modelNames = { lr: 'LR', rf: 'RF', gbert: 'GBERT' };
+  let html = '<div style="margin-top:1rem;padding-top:1rem;border-top:1px solid #334155;">';
+  html += '<div style="font-size:0.75rem;color:#64748b;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:0.75rem;">Individual model results</div>';
+  for (const [key, res] of Object.entries(individual)) {
+    const pct = (res.ai_probability * 100).toFixed(1);
+    const isAi = res.label === 'AI';
+    const labelClass = isAi ? 'ai' : 'human';
+    const barColor = isAi ? '#7c3aed' : '#059669';
+    html += `<div class="multi-row">
+      <div class="mname">${modelNames[key] || key}</div>
+      <div class="mbar"><div class="mbar-fill" style="width:${pct}%;background:${barColor};"></div></div>
+      <div class="mprob" style="min-width:50px;text-align:right;">${pct}%</div>
+      <div class="mlabel ${labelClass}" style="margin-left:0.5rem;">${res.label}</div>
+    </div>`;
+  }
+  html += '</div>';
+  container.innerHTML = html;
+}
+
+function getModelDisplayName(key) {
+  const names = { lr: 'LR', rf: 'RF', gbert: 'GBERT', ensemble: 'Ensemble', all: 'All' };
+  return names[key] || key;
+}
+
+async function detect() {
+  const text = document.getElementById('text-input').value.trim();
+  if (!text) return;
+
+  const btn = document.getElementById('detect-btn');
+  const loading = document.getElementById('loading');
+  const result = document.getElementById('result');
+  const multiResults = document.getElementById('multi-results');
+
+  btn.disabled = true;
+  loading.classList.add('active');
+  result.style.display = 'none';
+  multiResults.innerHTML = '';
+
+  try {
+    const resp = await fetch('/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: text,
+        model: document.getElementById('model-select').value,
+        threshold: parseFloat(document.getElementById('threshold-slider').value)
+      })
+    });
+
+    if (!resp.ok) {
+      const err = await resp.json();
+      throw new Error(err.detail || 'Server error');
+    }
+
+    const data = await resp.json();
+    const isAi = data.label === 'AI';
+    const probPct = (data.ai_probability * 100).toFixed(1);
+    const modelName = getModelDisplayName(data.model_used);
+
+    result.className = 'result ' + (isAi ? 'ai' : 'human');
+    document.getElementById('result-label').textContent = isAi ? 'AI-Generated' : 'Human-Written';
+    document.getElementById('result-detail').innerHTML =
+      `AI probability: <strong>${probPct}%</strong> &nbsp;·&nbsp; ` +
+      `Model: <strong>${modelName}</strong> &nbsp;·&nbsp; ` +
+      `Threshold: <strong>${data.threshold_used.toFixed(2)}</strong>`;
+    document.getElementById('prob-fill').style.width = probPct + '%';
+    result.style.display = 'block';
+
+    if (data.individual_results) {
+      renderMultiResults(data.individual_results, data.threshold_used);
+    }
+  } catch (err) {
+    result.className = 'result error';
+    document.getElementById('result-label').textContent = 'Error';
+    document.getElementById('result-detail').textContent = err.message;
+    document.getElementById('prob-fill').style.width = '0%';
+    result.style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    loading.classList.remove('active');
+  }
+}
+</script>
+</body>
+</html>

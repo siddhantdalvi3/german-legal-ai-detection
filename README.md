@@ -1,6 +1,6 @@
 # German Legal AI-Text Detection
 
-Character-level and transformer-based detection of AI-generated German legal text. Trained on 2M+ sentences from federal statutes, court decisions, and parliamentary records across 7 human sources, with AI text from 8 LLMs (Qwen, Gemma, Mistral, Phi-4). GBERT-LoRA achieves 0.992 AUROC; Logistic Regression achieves 98.6% precision at ≤1% FPR.
+Character-level and transformer-based detection of AI-generated German legal text. Trained on 2.2M sentences from federal statutes, court decisions, and parliamentary records across 7 human sources, with AI text from 6 LLMs (Qwen, Gemma, Mistral, Phi-4). Logistic Regression (char n-grams) achieves **0.9962 AUROC** and **99.5% precision at 0.4% FPR** — outperforming all transformers. A cascading ensemble (LR + GBERT) achieves **97.1% recall**. Full paper [docs/theory.md](docs/theory.md).
 
 ---
 
@@ -115,9 +115,9 @@ uv run python src/main.py --predict --text "Die Deutsche Bundesbank wird ermäch
   17 GB raw text                              mlflow.db (metrics)
        ↓                                               ↓
 ┌─────────────────┐                          ┌───────────────┐
-│  AI Generation  │                          │  Evaluation   │
-│  (8 LLMs)       │                          │ (threshold    │
-│  346K texts     │                          │  sweep, ROC)  │
+ │  AI Generation  │                          │  Evaluation   │
+ │  (6 models)     │                          │ (threshold    │
+ │  ~346K texts    │                          │  sweep, ROC)  │
 └─────────────────┘                          └───────┬───────┘
                                                      ↓
                                               ┌──────────────┐
@@ -213,7 +213,7 @@ uv run python src/main.py --list-models
 
 **Generation is checkpointed** — each model×temperature combination saves to `data/ai_generated/{model}__temp_{temp}.jsonl`. Re-running a combination skips completed files.
 
-**Current corpus:** 346,202 texts across 5 model families (Gemma 3 12B, Gemma 4, Mistral, Qwen 2.5 14B + 7B, Phi-4) at temperatures 0.3, 0.7. Generated on a Runpod H100 GPU (80 GB) using vLLM.
+**Current corpus:** ~346K texts across 6 models (Gemma 3 12B, Gemma 4 12B, Qwen 2.5 14B, Qwen 2.5 7B, Mistral 7B, Phi-4 14B) at temperatures 0.3 and 0.7. Generated on a Runpod H100 GPU (80 GB) using vLLM.
 
 > **Generation evolution:** The pipeline evolved through 5 stages as we addressed hardware constraints:
 > 1. **Mac (Ollama)** — CPU/MPS too slow for production; only viable for prototyping
@@ -241,7 +241,7 @@ Specify `--openlegaldata`, `--dip`, `--gesp` to include additional sources. Use 
 4. Sentence-split with spaCy `de_core_news_sm` sentencizer
 5. Shuffle and split 90/10 → `train.jsonl` / `test.jsonl`
 
-**Output:** ~2.63M train sentences + ~282K test sentences in `data/processed/`.
+**Output:** ~2.2M train sentences + ~248K test sentences in `data/processed/`.
 
 **Sentence cache:** After the first run, `data/processed/sentences_cache.jsonl` saves the sentence-split result. Subsequent `--preprocess` runs load from cache and skip extraction/dedup/splitting. Use `--force-rebuild` to regenerate from scratch.
 
@@ -314,32 +314,32 @@ uv run python src/main.py --serve
 
 ## Results
 
-### Test Set (282K held-out sentences)
+### Test Set (248K held-out sentences)
 
-| Metric | LR | RF | GBERT |
-|---|---|---|---|---|
-| **AUROC** | 0.989 | 0.985 | **0.992** |
-| F1@0.5 | **0.942** | 0.929 | — |
-| F1@0.9 | **0.903** | 0.552 | — |
-| **Calibrated precision** | **0.986** | 0.984 | N/A |
-| **Calibrated recall** | 0.829 | 0.796 | N/A |
-| **Calibrated FPR** | **0.009** | 0.010 | N/A |
+| Model | AUROC | Recall@0.9 | FPR@0.9 | Precision@0.9 |
+|-------|-------|------------|---------|---------------|
+| **LR (n-grams)** | **0.9962** | 88.47% | **0.41%** | **99.53%** |
+| GBERT-LoRA | 0.9920 | 90.74% | 1.57% | 98.27% |
+| German BERT-LoRA | 0.9895 | 92.11% | 2.74% | 97.07% |
+| XLM-R-LoRA | 0.9287 | 52.58% | 1.90% | 96.45% |
 
 ### LR Performance at Different Thresholds
 
 | Threshold | Precision | Recall | F1 | FPR |
 |---|---|---|---|---|
-| 0.5 | 0.937 | 0.947 | 0.942 | 0.050 |
-| 0.7 | 0.963 | 0.914 | 0.938 | 0.028 |
-| 0.8 | 0.974 | 0.887 | **0.928** | 0.018 |
-| **0.9** | **0.986** | 0.834 | 0.903 | **0.010** |
-| 0.95 | 0.992 | 0.775 | 0.870 | 0.005 |
+| 0.5 | 0.9701 | 0.9707 | 0.9704 | 0.0294 |
+| 0.7 | 0.9842 | 0.9484 | 0.9660 | 0.0149 |
+| 0.8 | 0.9901 | 0.9281 | 0.9581 | 0.0091 |
+| **0.9** | **0.9953** | 0.8847 | 0.9367 | **0.0041** |
+| 0.95 | 0.9978 | 0.8311 | 0.9068 | 0.0018 |
 
-**GBERT-LoRA** achieves the highest AUROC (0.992) with **92.5% recall at 2.2% FPR** (threshold 0.9). It excels at recall compared to LR but requires a GPU and ~5-6h to train.
+**Logistic Regression** is the top overall model — **0.9962 AUROC** with **99.53% precision at 0.41% FPR**. It trains in 5 minutes on CPU and beats all three transformers.
 
-**Logistic Regression** is the recommended model for CPU-only setups — simpler, faster, and better for low-FPR applications. At the calibrated threshold (0.906), it achieves **98.6% precision** with **≤1% false positive rate**.
+**GBERT-LoRA** (0.992 AUROC) is the best transformer, with marginally higher recall (90.7% vs 88.5%) at a higher FPR cost (1.57% vs 0.41%).
 
-### Per-Source False Positive Rate (LR @ 0.906)
+**Ensemble (LR + GBERT)** cascades both: at thresholds LR≥0.6 / GBERT≥0.95, it achieves **97.1% recall** at 2.65% FPR — recovering +6.4pp over GBERT alone.
+
+### Per-Source False Positive Rate (LR @ 0.9)
 
 FPR varies by legal text type. Short, formulaic texts (statutes) are flagged more often than discursive court decisions:
 
@@ -354,7 +354,7 @@ FPR varies by legal text type. Short, formulaic texts (statutes) are flagged mor
 
 Gesetze-im-Internet (statutes) has the highest FPR — their short, self-contained, definitional style resembles AI-generated text.
 
-### Per-Model Recall (LR @ 0.906)
+### Per-Model Recall (LR @ 0.9)
 
 Detection reliability varies substantially across AI models:
 

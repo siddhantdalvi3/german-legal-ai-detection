@@ -29,28 +29,36 @@ class PredictionPipeline:
             self._load_sklearn()
 
     def _load_sklearn(self):
-        import mlflow
+        from pathlib import Path
         from mlflow.sklearn import load_model
 
-        client = mlflow.tracking.MlflowClient()
-        experiment = client.get_experiment_by_name(
-            f"baseline_{self.model_type}"
-        )
-        if experiment:
-            runs = client.search_runs(
-                experiment.experiment_id,
-                order_by=["attributes.start_time DESC"],
-                max_results=1,
-            )
-            if runs:
-                run_id = runs[0].info.run_id
-                model_uri = f"runs:/{run_id}/model"
-                self.model = load_model(model_uri)
-                logger.info(f"Loaded {self.model_type} pipeline from MLflow run {run_id}")
-                return
+        fallback_exp_ids = {"lr": "6", "rf": "8"}
+        exp_id = fallback_exp_ids.get(self.model_type)
+        if exp_id:
+            models_root = Path("mlruns") / exp_id / "models"
+            if models_root.exists():
+                candidates = []
+                for d in models_root.iterdir():
+                    artifact_dir = d / "artifacts"
+                    if not (artifact_dir / "MLmodel").exists():
+                        continue
+                    try:
+                        m = load_model(str(artifact_dir))
+                        candidates.append((artifact_dir, m))
+                    except Exception:
+                        continue
+                if candidates:
+                    for artifact_dir, m in candidates:
+                        if hasattr(m, "steps"):
+                            self.model = m
+                            logger.info(f"Loaded {self.model_type} pipeline from {artifact_dir}")
+                            return
+                    artifact_dir, self.model = candidates[-1]
+                    logger.info(f"Loaded {self.model_type} (no pipeline found) from {artifact_dir}")
+                    return
 
-        logger.warning(f"No MLflow run found for baseline_{self.model_type}")
-        raise RuntimeError(f"Model not found: baseline_{self.model_type}")
+        logger.warning(f"No local model found for {self.model_type}")
+        raise RuntimeError(f"Model not found: {self.model_type}")
 
     def _load_gbert(self):
         import mlflow

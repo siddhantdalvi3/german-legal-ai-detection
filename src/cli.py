@@ -135,7 +135,7 @@ def dispatch():
         help="Leave-one-out cross-validation by model family",
     )
     parser.add_argument("--predict", nargs="?", const=True, help="Make predictions")
-    parser.add_argument("--serve", action="store_true", help="Start API server")
+    parser.add_argument("--serve", action="store_true", help="Start API server + web UI at http://localhost:8000")
     parser.add_argument("--all", action="store_true", help="Run full pipeline")
     parser.add_argument("--text", type=str, help="Text for prediction")
     parser.add_argument("--file", type=str, help="File for batch prediction")
