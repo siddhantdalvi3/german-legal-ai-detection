@@ -33,3 +33,20 @@ Reference:
 }
 
 Validation in our spoken words are always important to justify the facts. And, when it comes on the text that is written by AI is more crucial so that no one can be misguided. For an example, recently during a personal study on the posts of social media have noticed that lost of these contents are created by AI without verifying the claim which turned into chaos between netizens. It's true that AI already became more sophisticated and finding difference between AI generated text and human written by just reading is very tough to all (Ref). This help us to choose this topic because while detection by reading isn't easy just for any content then detection in Legal text needs a huge effort to help people not to find this a deceive material
+
+========================
+
+Point 2: therefore detecting these text is increasingly important ->
+
+Reference:
+@misc{bhattacharjee2024eagledomaingeneralizationframework,
+      title={EAGLE: A Domain Generalization Framework for AI-generated Text Detection}, 
+      author={Amrita Bhattacharjee and Raha Moraffah and Joshua Garland and Huan Liu},
+      year={2024},
+      eprint={2403.15690},
+      archivePrefix={arXiv},
+      primaryClass={cs.CL},
+      url={https://arxiv.org/abs/2403.15690}, 
+}
+
+From some recent updates in LLMs, detection becomes challenging because of the significant improvement in AI. (bhattacharjee2024eagledomaingeneralizationframework) mentioned that though supervised detector can perform well in old LLM generated text but for the new LLM there are needs of using new labeled training data. And this approach is also difficult because of newcoming LLMs. That's why there are some realistic problems in generalization in unseen generators. That's why we cannot just heavily rely on a classifier but we need to know the baseline which help us to generatlize the German Legal Text.
