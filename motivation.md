@@ -173,6 +173,26 @@ Another study on German Text [irrgang-etal-2024-features] have shown that there 
 Point 5: German legal NLP already requires domain-specific resources/models ->
 
 Reference:
+@inproceedings{niklaus-etal-2024-multilegalpile,
+title = "{M}ulti{L}egal{P}ile: A 689{GB} Multilingual Legal Corpus",
+author = {Niklaus, Joel and
+Matoshi, Veton and
+St{\"u}rmer, Matthias and
+Chalkidis, Ilias and
+Ho, Daniel},
+editor = "Ku, Lun-Wei and
+Martins, Andre and
+Srikumar, Vivek",
+booktitle = "Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)",
+month = aug,
+year = "2024",
+address = "Bangkok, Thailand",
+publisher = "Association for Computational Linguistics",
+url = "https://aclanthology.org/2024.acl-long.805/",
+doi = "10.18653/v1/2024.acl-long.805",
+pages = "15077--15094",
+}
+
 @misc{bhattacharjee2024eagledomaingeneralizationframework,
 title={EAGLE: A Domain Generalization Framework for AI-generated Text Detection},
 author={Amrita Bhattacharjee and Raha Moraffah and Joshua Garland and Huan Liu},
@@ -209,8 +229,22 @@ doi = "10.18653/v1/2023.emnlp-main.616",
 pages = "9960--9987",
 }
 
-However, previously there were limited resources of legal data which led to less work on this domain. MultiLegalPile also claimed that high-quality legal dataset were always on demand for the research. By the way, now we have a good amount of publicly available resources and have the opportunity to have the reproducible experiments.
+However, previously there were limited resources of legal data which led to less work on this domain. MultiLegalPile [niklaus-etal-2024-multilegalpile] also claimed that high-quality legal dataset were always on demand for the research. By the way, now we have a good amount of publicly available resources and have the opportunity to have the reproducible experiments.
 
 Binoculars which is a zero-shot-detector uses probabilty-based comparison from any pretrained model without proper training data and may show strong results in AI-generated text. But it works well in English rather than any other languages like German and especially German legal text.
 
 Already we have seen in some studies like [Eagle], [MULTITuDE] there are serious problems in unseen LLM and another question arise here that if a detector perform well in any other domain or language then how it will be in German legal text. And this triggerd us to work on this project that rather developing a model we can use the existing models with public resources, establish a baseline and prepare a reproducible experiment setup with the mesurement for the future research.
+
+========================================== All Together ==================================
+
+Validation in our spoken words are always important to justify the facts. And, when it comes on the text that is written by AI is more crucial so that no one can be misguided. For an example, recently during a personal study on the posts of social media have noticed that lost of these contents are created by AI without verifying the claim which turned into chaos between netizens. It's true that AI already became more sophisticated and finding difference between AI generated text and human written by just reading is very tough to all [wu-etal-2025-survey]. This help us to choose this topic because while detection by reading isn't easy just for any content then detection in Legal text needs a huge effort to help people not to find this a deceive material.
+
+From some recent updates in LLMs, detection becomes challenging because of the significant improvement in AI. [bhattacharjee2024eagledomaingeneralizationframework] mentioned that though supervised detector can perform well in old LLM generated text but for the new LLM there are needs of using new labeled training data. This approach is also difficult because of newcoming LLMs and creating some realistic problems in generalization in unseen generators. We just cannot just heavily rely on a classifier but need to know the baseline which help us to generalize the German Legal Text.
+
+MULTITuDE [macko-etal-2023-multitude], which is a novel benchmarking dataset for multilingual contains more than 70 thousands text in 11 different languages. They have tested several methods like Black-box, statistical, fine-tuning and found fine-tuning detector is outformed over other two detectors. But this is still far from perfect. That means good performance in English doesn't always mean that it can provide the same result in other languages.
+
+Some studies also suggested that as any random detector doesn't perform well in any other language except English, especially for German language, there should be specific model for German language like German BERT and ELECTRA [chan2020germanslanguagemodel] can provide advantages. While testing over 160GB of text from different sources found a massive improvement for German NLP. Another research on GeistBERT [scheible-schmitt-frei-2025-geistbert] discovered a significant result even better than German BERT and ELECTRA.
+
+Another study on German Text [irrgang-etal-2024-features] have shown that there are lots of research on the linguistic features but still due to complex language structure of German there could be some detectable differences between AI-Generated Text and Human-Written text. Which means that research are seeking more effors especially in legal text. From Chalkidis et al. [chalkidis-etal-2020-legal], adaptation strategies for general BERT doesn't work effectively on German Legal text. It requires domain-specific pretraining and prepare legal BERT. Alongside, Binoculars which is a zero-shot-detector uses probabilty-based comparison from any pretrained model without proper training data and may show strong results in AI-generated text. But it works well in English rather than any other languages like German and especially German legal text.
+
+However, previously there were limited resources of legal data caused less work on this domain. MultiLegalPile [niklaus-etal-2024-multilegalpile] also claimed that high-quality legal dataset were always on demand for the research. By the way, now we have a good amount of publicly available resources and have the opportunity to have the reproducible experiments. Already we have seen in some studies like [Eagle], [MULTITuDE] there are serious problems in unseen LLM and another question arise here that if a detector perform well in any other domain or language then how it will be in German legal text. And this triggerd us to work on this project that rather developing a model we can use the existing models with public resources, establish a baseline and prepare a reproducible experiment setup with the mesurement for the future research.
