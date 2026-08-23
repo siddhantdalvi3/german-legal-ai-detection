@@ -39,7 +39,7 @@ Target is at least 32 Pages without Demonstration
    - Limitations (1.5 - 2 P)
      - Hardware Limitations
      - Time Constraints
-8. Related Works (0.5 P)
+8. Related Works (0.5 P) (Done)
 9. Report and answer (1 P)
    - Tobias suggested that we train our model only for one class of data. But the problem is if we train only for one class the model get understanding only for this class. But in terms of real world scenarios usually it’s not like binary (0 or 1) there are also case for AI assistance like 0.1 (spelling corrections) or 0.9 (complete written by AI and minor human adjustments)
 10. Future Improvements (0.5 - 1P)
