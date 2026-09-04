@@ -1,7 +1,7 @@
 Target is at least 32 Pages without Demonstration
 
 1. Abstract (0.5 P)
-2. Introduction (1-1.5P) - Write Last - Pranto
+2. Introduction (1-1.5P) - Write Last
 3. Literature Review (Optional)
 4. Motivation (1 P) - (Done)
 5. Project Progress (2.5 - 3 P)
