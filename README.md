@@ -1,6 +1,6 @@
 # German Legal AI-Text Detection
 
-Character-level and transformer-based detection of AI-generated German legal text. Trained on 2.2M sentences from federal statutes, court decisions, and parliamentary records across 7 human sources, with AI text from 6 LLMs (Qwen, Gemma, Mistral, Phi-4). Logistic Regression (char n-grams) achieves **0.9962 AUROC** and **99.5% precision at 0.4% FPR** — outperforming all transformers. A cascading ensemble (LR + GBERT) achieves **97.1% recall**. Full paper [docs/theory.md](docs/theory.md).
+Character-level and transformer-based detection of AI-generated German legal text. Trained on 2.2M sentences from federal statutes, court decisions, and parliamentary records across 7 human sources, with AI text from 6 LLMs (Qwen, Gemma, Mistral, Phi-4). Logistic Regression (char n-grams) achieves **0.9962 AUROC** and **99.5% precision at 0.4% FPR** at a 0.9 threshold, the best AUROC of the models tested. A cascading ensemble (LR + GBERT) reaches **97.1% recall** at 2.65% FPR. Detection varies by generator, from 98.0% recall on Gemma 4 to 50.8% on Phi-4 ([details](#per-model-recall-lr--09)).
 
 ---
 
@@ -40,7 +40,6 @@ uv run python src/main.py --predict --text "Die Deutsche Bundesbank wird ermäch
 - [Hardware Notes](#hardware-notes)
 - [Configuration](#configuration)
 - [Development](#development)
-- [Docs](#docs)
 
 ---
 
@@ -96,7 +95,6 @@ uv run python src/main.py --predict --text "Die Deutsche Bundesbank wird ermäch
 │   ├── ai_generated/                # AI-generated texts per model×temp
 │   └── processed/                   # train.jsonl + test.jsonl (final dataset)
 ├── paper/                           # LaTeX paper + bibliography (local only)
-├── docs/                            # Detailed documentation (local only)
 ├── checkpoints/                     # Model checkpoints (local only)
 ├── models/                          # Saved models (local only)
 └── mlflow.db                        # MLflow experiment database (local only)
@@ -127,8 +125,6 @@ uv run python src/main.py --predict --text "Die Deutsche Bundesbank wird ermäch
 ```
 
 Each step is idempotent — re-running skips already-completed stages.
-
-See `docs/architecture.md` (local only) for detailed data flow and design decisions.
 
 ---
 
@@ -221,8 +217,6 @@ uv run python src/main.py --list-models
 > 3. **RTX 4080 (Ollama)** — CUDA made inference 5–10× faster than MPS, but 16 GB VRAM required multi-night scheduling (one model at a time)
 > 4. **Runpod H100 (Ollama)** — 80 GB VRAM unlocked all models concurrently; Ollama left throughput on the table (no PagedAttention, no continuous batching)
 > 5. **Runpod H100 (vLLM)** — vLLM's PagedAttention and continuous batching gave 2–5× more tokens/sec than Ollama on the same hardware; final and most efficient setup
-
-See `docs/setup_cuda_systems.md` (local only).
 
 ### 3. Preprocessing
 
@@ -333,7 +327,7 @@ uv run python src/main.py --serve
 | **0.9** | **0.9953** | 0.8847 | 0.9367 | **0.0041** |
 | 0.95 | 0.9978 | 0.8311 | 0.9068 | 0.0018 |
 
-**Logistic Regression** is the top overall model — **0.9962 AUROC** with **99.53% precision at 0.41% FPR**. It trains in 5 minutes on CPU and beats all three transformers.
+**Logistic Regression** is the top overall model — **0.9962 AUROC** with **99.53% precision at 0.41% FPR**. It trains in 5 minutes on CPU and has a higher AUROC than all three transformers.
 
 **GBERT-LoRA** (0.992 AUROC) is the best transformer, with marginally higher recall (90.7% vs 88.5%) at a higher FPR cost (1.57% vs 0.41%).
 
@@ -368,14 +362,14 @@ Detection reliability varies substantially across AI models:
 | `ai_mistral` | Mistral | 68.1% |
 | `ai_phi4` | Phi-4 (14B) | 50.8% |
 
-Larger / newer models produce text more similar to human legal writing, evading detection more frequently. The 47-point gap between Gemma 4 (98.0%) and Phi-4 (50.8%) highlights strong cross-model variation.
+Recall differs by 47 points between Gemma 4 (98.0%) and Phi-4 (50.8%), so the overall score does not carry over to every generator. Model size alone does not explain the gap.
 
 ---
 
 ## Hardware Notes
 
 | Task | Recommended Hardware | Training Time |
-|---|---|---|---|
+|---|---|---|
 | AI Generation | NVIDIA GPU 16 GB+ VRAM | ~3 days (RTX 4080) / ~6 h (H100 vLLM) |
 | Preprocessing | Any (CPU) | ~10 min (cached) / ~45 min (fresh) |
 | LR Training | Any (CPU) | ~5 min |
@@ -477,18 +471,6 @@ ORDER BY m.value DESC;
 | `uv sync` fails | Ensure Python 3.12+ is installed (`python3 --version`). Try `uv sync --reinstall`. |
 | Generation produces 0 texts | Check vLLM / Ollama server is running and model names match `--list-models` |
 | Out of disk space | Dataset is ~55 GB. `rm -rf data/raw/*.jsonl` after preprocessing. |
-
-## Docs
-
-| Document | Description |
-|---|---|---|
-| `docs/architecture.md` (local) | Detailed pipeline architecture and data flow |
-| `docs/dataset.md` (local) | Full source details, schemas, and composition |
-| `docs/evaluation.md` (local) | Complete evaluation results and analysis |
-| `docs/setup_cuda_systems.md` (local) | CUDA generation setup |
-| `docs/theory.md` (local) | Extended experiment theory and design decisions |
-
----
 
 ## License
 
